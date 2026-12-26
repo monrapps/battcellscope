@@ -2,6 +2,8 @@
 
 Ícone de bandeja para Windows que mostra a **tensão média por célula** da bateria, desenhada no próprio ícone. Um clique abre um painel com tudo o que o firmware informa e o que dá para derivar disso.
 
+*In English: a Windows 11 tray app that shows your laptop battery's average cell voltage on the icon itself, with charge, power, time left, health and power use by program one click away. The interface follows your Windows language, in Portuguese or English.*
+
 O Windows não informa quantas células a bateria tem. O battinfo infere esse número por dois caminhos independentes, explicados em [docs/INFERENCIA.md](docs/INFERENCIA.md).
 
 ## O que ele mostra
@@ -16,7 +18,7 @@ O Windows não informa quantas células a bateria tem. O battinfo infere esse n�
 
 O que o firmware não informa aparece como `n/d` ou é omitido.
 
-O visual pode ser claro, escuro, igual ao do Windows ou terminal, com letras verdes sobre fundo preto.
+O visual pode ser claro, escuro, igual ao do Windows ou terminal, com letras verdes sobre fundo preto. A interface acompanha o idioma do Windows: português ou, para os demais idiomas, inglês.
 
 ## Limites
 
@@ -63,3 +65,7 @@ Na versão da Microsoft Store, desinstale pelo menu Iniciar. Na portátil ou ins
 - [Arquitetura e decisões](docs/ARQUITETURA.md)
 - [Política de privacidade](PRIVACY.md)
 - [Histórico de versões](CHANGELOG.md)
+
+## Licença
+
+Copyright (C) 2026 MonRa. O battinfo é software livre sob a [GNU General Public License v3.0](LICENSE): você pode usar, estudar, modificar e redistribuir, desde que mantenha a mesma licença e forneça o código-fonte. Não há garantia.

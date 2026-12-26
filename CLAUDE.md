@@ -26,11 +26,12 @@ python tools\make_icon.py                                            # regenera 
 ## Regras do código
 
 - Nunca leia a bateria na thread de UI: cada leitura pode bloquear por cerca de 100 ms.
-- `cells`, `history`, `consumption` e `segments` não incluem `windows.h`. Lógica nova que dê para testar vai para lá, com teste em `tests/tests.cpp`.
+- `cells`, `history`, `consumption`, `segments` e `text` não incluem `windows.h`. Lógica nova que dê para testar vai para lá, com teste em `tests/tests.cpp`.
 - Nunca mostre um valor inventado. O que o firmware não informa é `n/d`, e a tensão por célula é sempre apresentada como média.
 - Meça antes de adicionar trabalho periódico. Com o painel fechado, o app deve ficar em cerca de 0 % de CPU.
 - Compile sem avisos em `/W4`.
-- Textos de interface, comentários e documentação em português do Brasil. Mensagens de commit em inglês, no formato `feat:`, `fix:`, `docs:`.
+- Texto de interface nunca vai direto no código: entra em `src/text.h` e nos dois idiomas de `src/text.cpp`. O nome do app é só `kAppName`.
+- Comentários e documentação em português do Brasil. Mensagens de commit em inglês, no formato `feat:`, `fix:`, `docs:`.
 - Toda mudança visual precisa funcionar nos temas claro, escuro e terminal. As cores ficam em `src/theme.h`.
 - O que depende do pacote (identidade, `StartupTask`) só pode ser testado com o pacote registrado. Fora dele esse código nem roda.
 - Mudou o que o app lê, guarda ou envia? Atualize o `PRIVACY.md`, que é a política publicada na loja.

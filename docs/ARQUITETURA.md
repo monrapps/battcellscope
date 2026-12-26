@@ -22,12 +22,13 @@ bateria e processador ──IOCTL──> Monitor (thread) ──PostMessage─�
 | `src/segments.*` | Dígitos de sete segmentos e desenho do ícone |
 | `src/tray.*` | Área de notificação |
 | `src/panel.*` | Desenho do painel |
-| `src/theme.h` | Cores dos temas e do ícone, e formato dos números |
+| `src/theme.h` | Cores dos temas e do ícone |
+| `src/text.*` | Nome do app, textos nos dois idiomas e formato de números e durações |
 | `src/settings.*` | Preferências no Registro do Windows |
 | `src/startup.*` | Início com o Windows, dentro e fora do pacote da loja |
 | `src/main.cpp` | Janela, mensagens, menu e ligação entre as partes |
 
-`cells`, `history`, `consumption` e `segments` não dependem do Windows. São eles que `tests/tests.cpp` cobre.
+`cells`, `history`, `consumption`, `segments` e `text` não dependem do Windows. São eles que `tests/tests.cpp` cobre.
 
 ## Decisões
 
@@ -85,6 +86,12 @@ Um `Theme` reúne as cores e diz se a aparência é de terminal. O painel é o m
 O ícone segue a barra de tarefas, que tem o próprio modo claro ou escuro, separado do modo dos aplicativos.
 
 `Panel::render` desenha em qualquer destino do Direct2D. A ferramenta `battinfo_shots` usa isso para gerar imagens de todos os temas e estados com dados de demonstração.
+
+### Idiomas
+
+Todos os textos ficam numa tabela por idioma em `src/text.cpp`, escolhida uma vez na abertura: português se o Windows estiver em português, inglês nos demais casos. O separador decimal, a data e a hora seguem a região configurada, que pode ser diferente do idioma. Os testes conferem se nenhum texto falta e se os modelos com `{}` funcionam nos dois.
+
+Os textos do pacote ficam em `packaging/Strings`.
 
 ### Um executável, duas formas de distribuir
 
