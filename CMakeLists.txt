@@ -23,6 +23,7 @@ add_executable(battinfo WIN32
     src/tray.cpp
     res/battinfo.rc
     res/battinfo.manifest)
+set_source_files_properties(res/battinfo.rc PROPERTIES OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/res/battinfo.ico)
 target_link_libraries(battinfo PRIVATE battcore setupapi d2d1 dwrite dwmapi shcore shell32 user32 gdi32 advapi32)
 
 enable_testing()

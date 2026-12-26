@@ -5,7 +5,8 @@
 *.user
 
 # Relatórios do Windows e dumps de firmware identificam a máquina: nunca versionar.
-battery-report*.html
-battery-report*.xml
+*battery-report*.html
+*battery-report*.xml
 *.aml
+*.dsl
 *.dmp
