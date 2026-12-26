@@ -92,7 +92,10 @@ CellEstimate CellInference::estimate() const {
 
     if (byVoltage && byVoltage == byNominal) return {byVoltage, Confidence::High, nominalMv_};
     if (byVoltage && !byNominal) return {byVoltage, Confidence::Medium, nominalMv_};
-    if (byVoltage) return {byVoltage, Confidence::Low, nominalMv_};
+    // Na discordância vale a nominal, desde que dê uma tensão de célula possível: a curva é
+    // de repouso, e uma bateria vazia sendo carregada parece ter uma célula a mais.
+    const double cell = byNominal ? lastPackMv_ / 1000.0 / byNominal : 0;
+    if (byVoltage && !(cell > 2.5 && cell < 4.6)) return {byVoltage, Confidence::Low, nominalMv_};
     if (byNominal) return {byNominal, Confidence::Low, nominalMv_};
     return {};
 }

@@ -31,6 +31,7 @@ public:
 
     void paint(const PanelData& data);
     void resize();
+    void releaseTarget();  // devolve a memória do Direct2D enquanto o painel está escondido
     void setHover(std::optional<POINT> clientPx);
     void scroll(float dips);  // só tem efeito se a janela for menor que o conteúdo
     void resetView();

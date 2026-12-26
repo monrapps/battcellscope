@@ -17,6 +17,12 @@ inline constexpr uint32_t kMuted = 0x4A7A4A;
 inline constexpr uint32_t kInfo = 0x00CCFF;
 inline constexpr uint32_t kWarning = 0xFFAA00;
 inline constexpr uint32_t kNegative = 0xFF3333;
+
+// Versões escuras para o ícone sobre a barra de tarefas clara.
+inline constexpr uint32_t kPrimaryOnLight = 0x007A1F;
+inline constexpr uint32_t kInfoOnLight = 0x006A99;
+inline constexpr uint32_t kWarningOnLight = 0xA86400;
+inline constexpr uint32_t kNegativeOnLight = 0xC00000;
 }  // namespace theme
 
 // Tensões sob carga em que a célula está perto do fim e no fim da faixa útil.

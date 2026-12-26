@@ -85,7 +85,6 @@ float niceStep(float span, int targetTicks) {
 }  // namespace
 
 Panel::Panel(HWND hwnd) : hwnd_(hwnd) {
-    D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, d2d_.GetAddressOf());
     DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
                         reinterpret_cast<IUnknown**>(dwrite_.GetAddressOf()));
     if (!dwrite_) return;
@@ -110,12 +109,14 @@ float Panel::scale() const { return GetDpiForWindow(hwnd_) / 96.0f; }
 
 bool Panel::ensureTarget() {
     if (target_) return true;
-    if (!d2d_ || !dwrite_) return false;
+    if (!dwrite_) return false;
+    if (!d2d_ && FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, d2d_.GetAddressOf()))) return false;
     RECT rc{};
     GetClientRect(hwnd_, &rc);
     const auto size = D2D1::SizeU(rc.right, rc.bottom);
     const float dpi = static_cast<float>(GetDpiForWindow(hwnd_));
-    if (FAILED(d2d_->CreateHwndRenderTarget(D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
+    // Por software: dois quadros por segundo custam a mesma CPU, com menos memória e a GPU dormindo.
+    if (FAILED(d2d_->CreateHwndRenderTarget(D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE,
                                                                          D2D1::PixelFormat(), dpi, dpi),
                                             D2D1::HwndRenderTargetProperties(hwnd_, size), &target_))) return false;
     target_->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
@@ -132,6 +133,12 @@ void Panel::resize() {
     if (FAILED(target_->Resize(D2D1::SizeU(rc.right, rc.bottom)))) target_.Reset();
 }
 
+void Panel::releaseTarget() {
+    brush_.Reset();
+    target_.Reset();
+    d2d_.Reset();
+}
+
 void Panel::setHover(std::optional<POINT> px) {
     if (!px) hover_.reset();
     else hover_ = D2D1::Point2F(px->x / scale(), px->y / scale() + scrollY_);
@@ -141,7 +148,9 @@ void Panel::scroll(float dips) {
     RECT rc{};
     GetClientRect(hwnd_, &rc);
     const float overflow = std::max(0.0f, kHeight - rc.bottom / scale());
+    const float before = scrollY_;
     scrollY_ = std::clamp(scrollY_ + dips, 0.0f, overflow);
+    if (hover_) hover_->y += scrollY_ - before;  // o cursor ficou parado; o conteúdo andou
 }
 
 void Panel::resetView() {
@@ -225,9 +234,14 @@ void Panel::draw(const PanelData& d) {
     if (st.rateMw && !info.relativeUnits) {
         const double watts = *st.rateMw / 1000.0;
         flow.push_back({L"Potência", num(watts, 1) + L" W", flowColor});
-        flow.push_back({L"Média de 3 min", num(h.averageMw() / 1000, 1) + L" W", flowColor});
+        const auto average = h.averageMw();
+        flow.push_back({L"Média de 3 min", average ? num(*average / 1000, 1) + L" W" : kUnknown, flowColor});
         flow.push_back({L"Corrente", volts > 0 ? num(watts / volts, 2) + L" A" : kUnknown, flowColor});
-        flow.push_back({L"Taxa", info.fullMwh ? num(std::abs(*st.rateMw) / static_cast<double>(info.fullMwh), 2) + L" C" : kUnknown, theme::kText});
+        // O driver converte a potência pela tensão medida e a capacidade pela nominal: com as
+        // duas conhecidas, a taxa certa é corrente sobre capacidade em Ah.
+        double rate = info.fullMwh ? std::abs(watts) * 1000 / info.fullMwh : 0;
+        if (d.cells.nominalMv && volts > 0) rate *= *d.cells.nominalMv / 1000.0 / volts;
+        flow.push_back({L"Taxa", info.fullMwh ? num(rate, 2) + L" C" : kUnknown, theme::kText});
     } else {
         for (const wchar_t* label : {L"Potência", L"Média de 3 min", L"Corrente", L"Taxa"}) flow.push_back({label, kUnknown, theme::kMuted});
     }
@@ -242,7 +256,7 @@ void Panel::draw(const PanelData& d) {
     std::vector<Row> time;
     if (st.charging) {
         std::optional<uint64_t> now;
-        if (st.rateMw && *st.rateMw > 0 && info.fullMwh > capacity)
+        if (st.rateMw && *st.rateMw > 0 && capacity && info.fullMwh > capacity)
             now = (info.fullMwh - capacity) * 3600ull / static_cast<uint64_t>(*st.rateMw);
         time = {{L"Até a carga cheia", toFull ? duration(*toFull) : kUnknown, theme::kInfo},
                 {L"No ritmo atual", now ? duration(*now) : kUnknown, theme::kText},
@@ -406,8 +420,9 @@ void Panel::drawChart(const PanelData& d, float y) {
     target_->FillEllipse({dot, 4, 4}, brush_.Get());
 
     if (hovering) {
-        const std::wstring tip = std::format(L"{} V · {} W · há {}", num(marked->packMv / div, 3),
-                                             num(marked->rateMw / 1000.0, 1), duration((end - marked->tickMs) / 1000));
+        std::wstring tip = num(marked->packMv / div, 3) + L" V";
+        if (marked->rateMw && !d.snapshot.info.relativeUnits) tip += L" · " + num(*marked->rateMw / 1000.0, 1) + L" W";
+        tip += L" · há " + duration((end - marked->tickMs) / 1000);
         const float width = tip.size() * 6.4f + 16;
         const float left = std::clamp(dot.x - width / 2, plot.left, plot.right - width);
         const float top = dot.y - plot.top > 34 ? dot.y - 32 : dot.y + 12;

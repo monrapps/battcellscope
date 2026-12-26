@@ -36,7 +36,8 @@ public:
     CellEstimate estimate() const;
 
 private:
-    static constexpr size_t kMinCapacities = 6;
+    // Com menos que isto, packs de 1S e 2S em mWh acham uma nominal por coincidência.
+    static constexpr size_t kMinCapacities = 12;
     static constexpr size_t kMaxCapacities = 64;
     std::set<uint32_t> capacities_;
     std::array<uint32_t, kMaxSeries + 1> votes_{};

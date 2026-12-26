@@ -7,7 +7,7 @@
 struct Sample {
     uint64_t tickMs = 0;
     int packMv = 0;
-    int rateMw = 0;  // positivo carregando, negativo descarregando
+    std::optional<int> rateMw;  // positivo carregando, negativo descarregando
     bool acOnline = false;
 };
 
@@ -20,7 +20,7 @@ public:
     void add(const Sample& s);
 
     const std::deque<Sample>& samples() const { return samples_; }
-    double averageMw() const { return averageMw_; }
+    std::optional<double> averageMw() const { return averageMw_; }
     int minPackMv() const { return minPackMv_; }
     int maxPackMv() const { return maxPackMv_; }
 
@@ -29,12 +29,14 @@ public:
 
     // Há quanto tempo está na fonte atual (tomada ou bateria).
     uint64_t sourceMs() const;
-    // Falso quando a fonte já era essa ao iniciar: o tempo real é maior que sourceMs().
+    // Falso quando a troca não foi vista (antes de abrir ou durante uma suspensão): o
+    // tempo real é maior que sourceMs().
     bool sourceStartKnown() const { return sourceStartKnown_; }
 
 private:
     std::deque<Sample> samples_;
-    double averageMw_ = 0;
+    std::optional<double> averageMw_;
+    uint64_t averageSinceMs_ = 0;
     int minPackMv_ = 0;
     int maxPackMv_ = 0;
     uint64_t sourceSinceMs_ = 0;

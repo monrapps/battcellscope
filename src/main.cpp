@@ -59,9 +59,7 @@ public:
           taskbarCreated_(RegisterWindowMessageW(L"TaskbarCreated")),
           seriesOverride_(settings::seriesOverride()),
           displayNotify_(RegisterPowerSettingNotification(hwnd, &GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_WINDOW_HANDLE)),
-          monitor_(hwnd, kSnapshotMessage) {
-        updateTray();
-    }
+          monitor_(hwnd, kSnapshotMessage) {}
     ~App() {
         if (displayNotify_) UnregisterPowerSettingNotification(displayNotify_);
     }
@@ -88,6 +86,7 @@ private:
     std::wstring batteryKey_;
     bool nominalSaved_ = false;
     uint64_t hiddenTick_ = 0;
+    bool closedByIcon_ = false;  // o painel fechou porque o botão desceu sobre o ícone
     HPOWERNOTIFY displayNotify_;
     Monitor monitor_;  // por último: é destruído primeiro, antes de quem recebe as leituras
 };
@@ -119,7 +118,7 @@ void App::onSnapshot(std::unique_ptr<Snapshot> snapshot) {
             if (!info.relativeUnits) {
                 for (uint32_t c : {info.designMwh, info.fullMwh, info.alertMwh, st.capacityMwh.value_or(0)}) inference_.addCapacity(c);
             }
-            history_.add({snapshot_.tickMs, mv, st.rateMw.value_or(0), st.acOnline});
+            history_.add({snapshot_.tickMs, mv, st.rateMw, st.acOnline});
         }
         if (const auto nominal = inference_.estimate().nominalMv; nominal && !nominalSaved_) {
             settings::setNominalMv(key, *nominal);
@@ -134,22 +133,23 @@ void App::updateTray() {
     const bool light = settings::taskbarIsLight();
     const auto& st = snapshot_.status;
     if (!snapshot_.present || !st.voltageMv) {
-        tray_.update("-.--", 0, light ? 0x4A6A4A : theme::kMuted, snapshot_.tickMs ? L"battinfo: bateria não encontrada" : L"battinfo: lendo a bateria…");
+        tray_.update("-.--", 0, theme::kMuted, L"battinfo: bateria não encontrada");
         return;
     }
     const CellEstimate e = cells();
     const double pack = *st.voltageMv / 1000.0;
-    const double level = st.capacityMwh && snapshot_.info.fullMwh
-                             ? std::min(1.0, static_cast<double>(*st.capacityMwh) / snapshot_.info.fullMwh) : 0;
+    const bool levelKnown = st.capacityMwh && snapshot_.info.fullMwh;
+    const double level = levelKnown ? std::min(1.0, static_cast<double>(*st.capacityMwh) / snapshot_.info.fullMwh) : 0;
     const double cell = e.series ? pack / e.series : 0;
 
-    uint32_t color = light ? 0x007A1F : theme::kPrimary;
-    if (st.charging) color = light ? 0x006A99 : theme::kInfo;
-    else if (e.series && cell < kCellCriticalVolts) color = light ? 0xC00000 : theme::kNegative;
-    else if (e.series && cell < kCellLowVolts) color = light ? 0xA86400 : theme::kWarning;
+    uint32_t color = light ? theme::kPrimaryOnLight : theme::kPrimary;
+    if (st.charging) color = light ? theme::kInfoOnLight : theme::kInfo;
+    else if (e.series && cell < kCellCriticalVolts) color = light ? theme::kNegativeOnLight : theme::kNegative;
+    else if (e.series && cell < kCellLowVolts) color = light ? theme::kWarningOnLight : theme::kWarning;
 
     std::wstring tip = e.series ? std::format(L"{} V por célula ({}S)\n", num(cell, 3), e.series) : L"Número de células desconhecido\n";
-    tip += std::format(L"Pack {} V · {} %", num(pack, 2), num(level * 100, 0));
+    tip += L"Pack " + num(pack, 2) + L" V";
+    if (levelKnown) tip += L" · " + num(level * 100, 0) + L" %";
     if (st.rateMw && !snapshot_.info.relativeUnits) tip += std::format(L"\n{} W", num(*st.rateMw / 1000.0, 1));
     if (const uint32_t mwh = st.capacityMwh.value_or(0)) {
         if (const auto left = history_.secondsToEmpty(mwh)) tip += L" · restam " + duration(*left);
@@ -166,7 +166,12 @@ void App::show() {
     UINT dpi = 96, dpiY = 96;
     GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpi, &dpiY);
 
-    const RECT& work = mi.rcWork;
+    RECT work = mi.rcWork;
+    // Com a barra em ocultação automática, a área de trabalho é a tela toda; sem este
+    // desconto o painel cobriria a barra e o próprio ícone.
+    APPBARDATA bar{sizeof bar};
+    if ((SHAppBarMessage(ABM_GETSTATE, &bar) & ABS_AUTOHIDE) && SHAppBarMessage(ABM_GETTASKBARPOS, &bar) && bar.uEdge == ABE_BOTTOM)
+        work.bottom = std::min(work.bottom, mi.rcMonitor.bottom - (bar.rc.bottom - bar.rc.top));
     const int margin = MulDiv(12, dpi, 96);
     const int width = std::min<int>(MulDiv(static_cast<int>(Panel::kWidth), dpi, 96), work.right - work.left - 2 * margin);
     const int height = std::min<int>(MulDiv(static_cast<int>(Panel::kHeight), dpi, 96), work.bottom - work.top - 2 * margin);
@@ -175,6 +180,9 @@ void App::show() {
     const int y = icon.top < (work.top + work.bottom) / 2 ? work.top + margin : work.bottom - margin - height;
 
     panel_.resetView();
+    SetWindowPos(hwnd_, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
+    // Ao entrar num monitor de outro DPI o Windows reescala a janela; a segunda chamada,
+    // já no DPI certo, restaura o tamanho calculado.
     SetWindowPos(hwnd_, HWND_TOPMOST, x, y, width, height, SWP_SHOWWINDOW);
     SetForegroundWindow(hwnd_);
     SetTimer(hwnd_, kBlinkTimer, 500, nullptr);
@@ -186,6 +194,7 @@ void App::hide() {
     if (!IsWindowVisible(hwnd_)) return;
     KillTimer(hwnd_, kBlinkTimer);
     ShowWindow(hwnd_, SW_HIDE);
+    panel_.releaseTarget();
     hiddenTick_ = GetTickCount64();
     monitor_.setInterval(kClosedInterval);
 }
@@ -247,9 +256,10 @@ LRESULT App::handle(UINT msg, WPARAM wp, LPARAM lp) {
             switch (LOWORD(lp)) {
                 case NIN_SELECT:
                 case NIN_KEYSELECT:
-                    // O clique que fecha o painel (por perda de foco) não deve reabri-lo.
+                    // O clique que fecha o painel (por perda de foco) não deve reabri-lo ao
+                    // soltar o botão, mesmo que seja um clique lento.
                     if (IsWindowVisible(hwnd_)) hide();
-                    else if (GetTickCount64() - hiddenTick_ > 300) show();
+                    else if (GetTickCount64() - hiddenTick_ > (closedByIcon_ ? 2000u : 300u)) show();
                     break;
                 case WM_CONTEXTMENU:
                     menu({GET_X_LPARAM(wp), GET_Y_LPARAM(wp)});
@@ -304,7 +314,13 @@ LRESULT App::handle(UINT msg, WPARAM wp, LPARAM lp) {
             if (wp == VK_ESCAPE) hide();
             return 0;
         case WM_ACTIVATE:
-            if (LOWORD(wp) == WA_INACTIVE) hide();
+            if (LOWORD(wp) == WA_INACTIVE && IsWindowVisible(hwnd_)) {
+                POINT p{};
+                GetCursorPos(&p);
+                const RECT icon = tray_.rect();
+                closedByIcon_ = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) && PtInRect(&icon, p);
+                hide();
+            }
             return 0;
         case WM_SYSCOMMAND:
             if ((wp & 0xFFF0) == SC_CLOSE) {  // Alt+F4 fecha o painel, não o aplicativo
@@ -313,6 +329,7 @@ LRESULT App::handle(UINT msg, WPARAM wp, LPARAM lp) {
             }
             break;
         case WM_CLOSE:
+            EndMenu();  // o laço do menu consumiria o WM_QUIT
             PostQuitMessage(0);
             return 0;
         case WM_POWERBROADCAST:
@@ -335,8 +352,9 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
-    const HANDLE single = CreateMutexW(nullptr, FALSE, L"Local\\battinfo.instance");
-    if (single && GetLastError() == ERROR_ALREADY_EXISTS) {
+    CreateMutexW(nullptr, FALSE, L"Local\\battinfo.instance");
+    // Acesso negado também é "já existe": a primeira instância foi aberta como administrador.
+    if (const DWORD error = GetLastError(); error == ERROR_ALREADY_EXISTS || error == ERROR_ACCESS_DENIED) {
         // Já está rodando: a segunda execução só abre o painel da primeira.
         if (const HWND other = FindWindowW(kClassName, nullptr)) {
             DWORD pid = 0;

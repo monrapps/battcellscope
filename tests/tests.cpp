@@ -10,7 +10,7 @@ static int failures = 0;
 #define CHECK(cond) \
     do { if (!(cond)) { std::printf("FALHOU %s:%d: %s\n", __FILE__, __LINE__, #cond); ++failures; } } while (0)
 
-// Capacidades lidas de um Galaxy Book6 Pro (4S, nominal 15,6 V, firmware em mAh).
+// Capacidades lidas de um notebook real (4S, nominal 15,6 V, firmware em mAh).
 static const std::vector<uint32_t> kGalaxyBook = {65848, 67813, 671,   58890, 58484, 58469, 58453, 57907,
                                                   57923, 57938, 57954, 57970, 57985, 58001, 58016, 58032};
 
@@ -78,13 +78,28 @@ static void inferenceGainsConfidence() {
     conflict.setKnownNominal(11100);
     conflict.addVoltage(17018, 0.86);
     CHECK(conflict.estimate().series == 4 && conflict.estimate().confidence == Confidence::Low);
+
+    // Vazia e recebendo carga: a tensão sozinha sugere 5S, mas a nominal só admite 4S.
+    CellInference charging;
+    charging.setKnownNominal(15600);
+    charging.addVoltage(14500, 0.02);
+    CHECK(charging.estimate().series == 4 && charging.estimate().confidence == Confidence::Low);
+}
+
+static void smallMwhPackDoesNotInventNominal() {
+    // 1S com firmware em mWh: seis leituras achariam 3897 mV por coincidência.
+    CellInference inf;
+    inf.addVoltage(3900, 0.6);
+    for (uint32_t c : {10284, 9326, 514, 6165, 6126, 6095}) inf.addCapacity(c);
+    CHECK(inf.estimate().series == 1 && !inf.estimate().nominalMv);
+    CHECK(inf.estimate().confidence == Confidence::Medium);
 }
 
 static void historyAveragesAndResets() {
     History h;
     uint64_t t = 1000;
     for (int i = 0; i < 200; ++i, t += 10000) h.add({t, 17000 - i, -14000, false});
-    CHECK(std::abs(h.averageMw() + 14000) < 1);
+    CHECK(h.averageMw() && std::abs(*h.averageMw() + 14000) < 1);
     CHECK(h.secondsToEmpty(14000) == 3600u);
     CHECK(!h.secondsToFull(14000, 60000));
     CHECK(!h.sourceStartKnown());
@@ -99,6 +114,20 @@ static void historyAveragesAndResets() {
 
     h.add({t + 3600000, 17300, 10000, true});  // voltou de suspensão
     CHECK(h.averageMw() == 10000);
+
+    // Trocou de fonte enquanto dormia: o instante da troca é desconhecido.
+    h.add({t + 2 * 3600000, 17000, -9000, false});
+    CHECK(!h.sourceStartKnown());
+
+    // Taxa não informada não vira 0 W nem estimativa.
+    h.add({t + 2 * 3600000 + 10000, 17000, std::nullopt, false});
+    CHECK(!h.averageMw() && !h.secondsToEmpty(50000));
+
+    // A primeira leitura não pode dominar a média.
+    History ramp;
+    ramp.add({0, 16000, 2000, true});
+    for (uint64_t ms = 10000; ms <= 60000; ms += 10000) ramp.add({ms, 17000, 45000, true});
+    CHECK(ramp.averageMw() && std::abs(*ramp.averageMw() - 45000) < 500);
 
     History idle;
     idle.add({0, 17000, 0, true});
@@ -139,6 +168,7 @@ int main() {
     seriesFromNominalVoltage();
     seriesFromMeasuredVoltage();
     inferenceGainsConfidence();
+    smallMwhPackDoesNotInventNominal();
     historyAveragesAndResets();
     historyKeepsBoundedWindow();
     segmentsStayInsideAndDoNotOverlap();
