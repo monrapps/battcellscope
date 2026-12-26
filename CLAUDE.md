@@ -22,7 +22,7 @@ python tools\make_icon.py                                            # regenera 
 ## Regras do código
 
 - Nunca leia a bateria na thread de UI: cada leitura pode bloquear por cerca de 100 ms.
-- `cells`, `history` e `segments` não incluem `windows.h`. Lógica nova que dê para testar vai para lá, com teste em `tests/tests.cpp`.
+- `cells`, `history`, `consumption` e `segments` não incluem `windows.h`. Lógica nova que dê para testar vai para lá, com teste em `tests/tests.cpp`.
 - Nunca mostre um valor inventado. O que o firmware não informa é `n/d`, e a tensão por célula é sempre apresentada como média.
 - Meça antes de adicionar trabalho periódico. Com o painel fechado, o app deve ficar em cerca de 0 % de CPU.
 - Compile sem avisos em `/W4`.

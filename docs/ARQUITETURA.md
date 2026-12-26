@@ -3,26 +3,29 @@
 O battinfo é um executável Win32 único em C++20, sem dependências além do Windows.
 
 ```
-driver da bateria ──IOCTL──> Monitor (thread) ──PostMessage──> App (thread de UI)
-                                                                 ├─ CellInference
-                                                                 ├─ History
-                                                                 ├─ Tray  (ícone)
-                                                                 └─ Panel (Direct2D)
+bateria e processador ──IOCTL──> Monitor (thread) ──PostMessage──> App (thread de UI)
+                                                                     ├─ CellInference
+                                                                     ├─ History
+                                                                     ├─ Consumption
+                                                                     ├─ Tray  (ícone)
+                                                                     └─ Panel (Direct2D)
 ```
 
 | Arquivo | Responsabilidade |
 |---|---|
 | `src/battery.*` | Abre o battery class driver e lê dados fixos e estado |
+| `src/energy.*` | Lê o medidor de energia do processador e o uso de CPU e GPU por processo |
 | `src/monitor.*` | Thread de leitura, intervalo e pausa |
 | `src/cells.*` | Inferência do número de células e da tensão nominal |
 | `src/history.*` | Amostras, média móvel de potência e estimativas de tempo |
+| `src/consumption.*` | Divisão da energia medida entre os programas |
 | `src/segments.*` | Dígitos de sete segmentos e desenho do ícone |
 | `src/tray.*` | Área de notificação |
 | `src/panel.*` | Desenho do painel |
 | `src/settings.*` | Registro do Windows |
 | `src/main.cpp` | Janela, mensagens, menu e ligação entre as partes |
 
-`cells`, `history` e `segments` não dependem do Windows. São eles que `tests/tests.cpp` cobre.
+`cells`, `history`, `consumption` e `segments` não dependem do Windows. São eles que `tests/tests.cpp` cobre.
 
 ## Decisões
 
@@ -50,6 +53,20 @@ Um monitor de bateria não pode gastar bateria:
 A estimativa do Windows usa a potência instantânea e oscila muito. O battinfo usa uma média exponencial com constante de 3 minutos, que recomeça quando o fluxo inverte ou depois de uma suspensão. Até completar os 3 minutos ela é uma média simples, para a primeira leitura não dominar o resultado. O valor instantâneo aparece ao lado, como "No ritmo atual".
 
 O gráfico não liga pontos separados por mais de 45 segundos: ali não houve medição.
+
+### Consumo por programa
+
+O Windows não informa quantos watts cada programa gasta. O battinfo estima em três passos:
+
+1. **Mede a energia.** A Energy Meter Interface (EMI) do Windows expõe os contadores RAPL do processador, sem exigir administrador: pacote, núcleos, GPU integrada e memória.
+2. **Divide a energia dos núcleos** pelos ciclos de CPU que cada processo usou no intervalo. Processos com o mesmo executável são somados.
+3. **Divide a energia da GPU** pelo tempo de GPU de cada processo. Abrir esses contadores custa cerca de 0,5 s de CPU, então isso só acontece quando a GPU passa de 0,3 W. Antes disso, o gasto dela conta como chip. Só as instâncias da GPU integrada entram: o contador também lista a NPU, placas dedicadas e o renderizador por software, que o medidor não cobre ou já conta nos núcleos. O acumulado pode ser negativo, então só a diferença entre leituras é usada.
+
+Os ciclos ocupados que nenhum processo vivo explica aparecem como "já encerrados e interrupções". É o caso de compiladores, que abrem e fecham entre duas leituras.
+
+O que o RAPL não cobre é a diferença entre a potência da bateria e a do processador com a memória: tela, disco, rádio, placa de vídeo dedicada e perdas. Na tomada, essa parte é desconhecida.
+
+A estimativa trata todos os ciclos como iguais. Num processador híbrido, um ciclo num núcleo de desempenho gasta mais que num núcleo eficiente, então programas pesados podem estar subestimados. O aumento de consumo do resto do chip causado por um programa também fica em "chip e memória".
 
 ### Taxa C
 
