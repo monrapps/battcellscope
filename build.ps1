@@ -35,7 +35,12 @@ if ($LASTEXITCODE) { throw 'Testes falharam.' }
 if ($Install) {
     $dest = Join-Path $env:LOCALAPPDATA 'Programs\battinfo'
     $exe = Join-Path $dest 'battinfo.exe'
-    Get-Process battinfo -ErrorAction SilentlyContinue | Where-Object Path -eq $exe | Stop-Process -Force
+    $running = Get-Process battinfo -ErrorAction SilentlyContinue | Where-Object Path -eq $exe
+    if ($running) {
+        # Pede para fechar, o que também remove o ícone; força só se não atender.
+        taskkill /PID $running.Id | Out-Null
+        if (-not $running.WaitForExit(3000)) { $running | Stop-Process -Force }
+    }
     New-Item -ItemType Directory -Force $dest | Out-Null
     # O processo recém-encerrado pode segurar o arquivo por alguns instantes.
     for ($i = 0; ; $i++) {

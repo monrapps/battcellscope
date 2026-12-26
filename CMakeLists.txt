@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(battinfo VERSION 0.1.0 LANGUAGES CXX)
+project(battinfo VERSION 0.1.0 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,6 +13,17 @@ add_compile_options(/utf-8 /W4 /permissive- /EHsc)
 # Lógica pura, sem janela nem driver: é o que os testes cobrem.
 add_library(battcore STATIC src/cells.cpp src/history.cpp src/segments.cpp)
 target_include_directories(battcore PUBLIC src)
+
+add_executable(battinfo WIN32
+    src/main.cpp
+    src/battery.cpp
+    src/monitor.cpp
+    src/panel.cpp
+    src/settings.cpp
+    src/tray.cpp
+    res/battinfo.rc
+    res/battinfo.manifest)
+target_link_libraries(battinfo PRIVATE battcore setupapi d2d1 dwrite dwmapi shcore shell32 user32 gdi32 advapi32)
 
 enable_testing()
 add_executable(battinfo_tests tests/tests.cpp)
