@@ -1,0 +1,73 @@
+﻿<#
+.SYNOPSIS
+  Monta os arquivos de distribuição em dist\: o pacote da Microsoft Store e o zip portátil.
+.EXAMPLE
+  .\package.ps1             # compila, testa e gera dist\
+  .\package.ps1 -Register   # também instala o pacote nesta máquina para teste (exige o modo desenvolvedor)
+  .\package.ps1 -Unregister # remove o pacote de teste
+#>
+param([switch]$Register, [switch]$Unregister)
+$ErrorActionPreference = 'Stop'
+
+$identity = Get-Content "$PSScriptRoot\packaging\identity.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($Unregister) {
+    Get-AppxPackage $identity.name | Remove-AppxPackage
+    return
+}
+if ((Get-Content "$PSScriptRoot\CMakeLists.txt" -Raw) -notmatch 'project\(battinfo VERSION (\d+\.\d+\.\d+)') { throw 'Versão não encontrada no CMakeLists.txt.' }
+$version = $Matches[1]
+
+& "$PSScriptRoot\build.ps1"
+$exe = "$PSScriptRoot\build\Release\battinfo.exe"
+
+$kit = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\makeappx.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
+if (-not $kit) { throw 'makeappx.exe não encontrado. Instale o Windows SDK.' }
+$tools = $kit.DirectoryName
+
+# O pacote registrado para teste usa esta pasta: precisa sair antes de ela ser refeita.
+$layout = "$PSScriptRoot\build\package"
+Get-AppxPackage $identity.name | Where-Object InstallLocation -eq $layout | Remove-AppxPackage
+if (Test-Path $layout) { Remove-Item $layout -Recurse -Force }
+New-Item -ItemType Directory -Force $layout, "$PSScriptRoot\dist" | Out-Null
+Copy-Item $exe $layout
+Copy-Item "$PSScriptRoot\packaging\Assets" $layout -Recurse
+
+function Protect-Xml([string]$text) { [Security.SecurityElement]::Escape($text) }
+$manifest = [IO.File]::ReadAllText("$PSScriptRoot\packaging\AppxManifest.xml")
+$manifest = $manifest.Replace('@PUBLISHER_DISPLAY_NAME@', (Protect-Xml $identity.publisherDisplayName)).Replace('@DISPLAY_NAME@', (Protect-Xml $identity.displayName))
+$manifest = $manifest.Replace('@NAME@', (Protect-Xml $identity.name)).Replace('@PUBLISHER@', (Protect-Xml $identity.publisher)).Replace('@VERSION@', $version)
+[IO.File]::WriteAllText("$layout\AppxManifest.xml", $manifest)
+
+# Índice das variantes de imagem (escala, tamanho e fundo). O bloco <packaging> dividiria as
+# escalas em arquivos separados, que só servem a pacotes divididos.
+$config = "$PSScriptRoot\build\priconfig.xml"
+& "$tools\makepri.exe" createconfig /cf $config /dq lang-pt-BR /pv 10.0.0 /o | Out-Null
+if ($LASTEXITCODE) { throw 'makepri createconfig falhou.' }
+$xml = [xml](Get-Content $config -Raw)
+$packaging = $xml.SelectSingleNode('//packaging')
+if ($packaging) { [void]$packaging.ParentNode.RemoveChild($packaging) }
+$xml.Save($config)
+& "$tools\makepri.exe" new /pr $layout /cf $config /mn "$layout\AppxManifest.xml" /of "$layout\resources.pri" /o | Out-Null
+if ($LASTEXITCODE) { throw 'makepri new falhou.' }
+
+$base = "$PSScriptRoot\dist\battinfo-$version-x64"
+& "$tools\makeappx.exe" pack /o /h SHA256 /d $layout /p "$base.msix" | Out-Null
+if ($LASTEXITCODE) { throw 'makeappx falhou.' }
+
+# Versão portátil: o mesmo executável, sem instalador.
+$portable = "$PSScriptRoot\build\portable"
+if (Test-Path $portable) { Remove-Item $portable -Recurse -Force }
+New-Item -ItemType Directory $portable | Out-Null
+Copy-Item $exe, "$PSScriptRoot\README.md", "$PSScriptRoot\PRIVACY.md" $portable
+Compress-Archive "$portable\*" "$base-portatil.zip" -Force
+$hashes = Get-ChildItem "$base.msix", "$base-portatil.zip" | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_).Hash.ToLower(), $_.Name }
+[IO.File]::WriteAllLines("$PSScriptRoot\dist\SHA256SUMS.txt", [string[]]$hashes)
+$hashes
+
+if ($identity.publisher -notmatch '^CN=[0-9A-Fa-f]{8}-') {
+    Write-Warning 'packaging\identity.json ainda tem a identidade de teste. A loja só aceita os valores de Product identity do Partner Center.'
+}
+if ($Register) {
+    Add-AppxPackage -Register "$layout\AppxManifest.xml"
+    Get-AppxPackage $identity.name | Select-Object Name, Version, PackageFamilyName, Status | Format-List
+}
