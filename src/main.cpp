@@ -17,6 +17,7 @@
 #include "monitor.h"
 #include "panel.h"
 #include "settings.h"
+#include "startup.h"
 #include "theme.h"
 #include "tray.h"
 
@@ -30,7 +31,21 @@ constexpr UINT_PTR kBlinkTimer = 1;
 constexpr auto kOpenInterval = std::chrono::milliseconds(2000);
 constexpr auto kClosedInterval = std::chrono::milliseconds(10000);
 
-enum Command : UINT { kCmdOpen = 1, kCmdStartup, kCmdTaskbar, kCmdReport, kCmdExit, kCmdSeries = 100 };
+constexpr wchar_t kPrivacyUrl[] = L"https://github.com/monrapps/battinfo/blob/main/PRIVACY.md";
+
+enum Command : UINT { kCmdOpen = 1, kCmdPrivacy, kCmdStartup, kCmdTaskbar, kCmdReport, kCmdExit, kCmdSeries = 100, kCmdTheme = 200 };
+
+// Dentro do pacote da loja, o Windows pode desviar o que se grava em AppData para a pasta do
+// pacote. O navegador, que está fora dele, precisa do caminho verdadeiro.
+std::wstring realPath(const std::wstring& path) {
+    const HANDLE file = CreateFileW(path.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return path;
+    std::wstring real(32768, L'\0');
+    real.resize(GetFinalPathNameByHandleW(file, real.data(), static_cast<DWORD>(real.size()), FILE_NAME_NORMALIZED));
+    CloseHandle(file);
+    if (real.starts_with(L"\\\\?\\")) real.erase(0, 4);
+    return real.empty() ? path : real;
+}
 
 // powercfg demora segundos; roda fora da thread de UI e abre o HTML no navegador.
 void openWindowsReport() {
@@ -47,20 +62,24 @@ void openWindowsReport() {
         if (WaitForSingleObject(pi.hProcess, 60000) == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &code);
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
-        if (code == 0) ShellExecuteW(nullptr, L"open", report.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        if (code == 0) ShellExecuteW(nullptr, L"open", realPath(report).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     }).detach();
 }
 
 class App {
 public:
-    explicit App(HWND hwnd)
+    App(HWND hwnd, bool openPanel)
         : hwnd_(hwnd),
+          openPanel_(openPanel),
           panel_(hwnd),
           tray_(hwnd, kTrayMessage),
           taskbarCreated_(RegisterWindowMessageW(L"TaskbarCreated")),
           seriesOverride_(settings::seriesOverride()),
+          themeChoice_(settings::themeChoice()),
           displayNotify_(RegisterPowerSettingNotification(hwnd, &GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_WINDOW_HANDLE)),
-          monitor_(hwnd, kSnapshotMessage) {}
+          monitor_(hwnd, kSnapshotMessage) {
+        applyTheme();
+    }
     ~App() {
         if (displayNotify_) UnregisterPowerSettingNotification(displayNotify_);
     }
@@ -70,6 +89,7 @@ public:
 private:
     void onSnapshot(std::unique_ptr<Snapshot> snapshot);
     void updateTray();
+    void applyTheme();
     void show();
     void hide();
     void menu(POINT at);
@@ -77,10 +97,13 @@ private:
     CellEstimate cells() const;
 
     HWND hwnd_;
+    bool openPanel_;  // mostra o painel assim que houver a primeira leitura
     Panel panel_;
     Tray tray_;
     UINT taskbarCreated_;
     int seriesOverride_;
+    ThemeChoice themeChoice_;
+    const Theme* theme_ = &kDarkTheme;
     Snapshot snapshot_;
     History history_;
     Consumption consumption_;
@@ -101,6 +124,7 @@ CellEstimate App::cells() const {
 }
 
 void App::onSnapshot(std::unique_ptr<Snapshot> snapshot) {
+    const bool first = !snapshot_.tickMs;
     snapshot_ = std::move(*snapshot);
     const auto& info = snapshot_.info;
     const auto& st = snapshot_.status;
@@ -134,14 +158,31 @@ void App::onSnapshot(std::unique_ptr<Snapshot> snapshot) {
         energyKnown_ = true;
     }
     updateTray();
+    // Quem abre o app espera ver alguma coisa; no início automático ele fica só no ícone.
+    if (first && openPanel_) show();
     if (IsWindowVisible(hwnd_)) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
+void App::applyTheme() {
+    theme_ = &themeFor(themeChoice_, settings::appsAreLight());
+    panel_.setTheme(*theme_);
+    const uint32_t c = theme_->border;
+    const COLORREF border = RGB(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF);
+    DwmSetWindowAttribute(hwnd_, DWMWA_BORDER_COLOR, &border, sizeof border);
+    if (snapshot_.tickMs) updateTray();
+    if (IsWindowVisible(hwnd_)) {
+        // Só o tema de terminal tem algo piscando.
+        if (theme_->terminal) SetTimer(hwnd_, kBlinkTimer, 500, nullptr);
+        else KillTimer(hwnd_, kBlinkTimer);
+        InvalidateRect(hwnd_, nullptr, FALSE);
+    }
+}
+
 void App::updateTray() {
-    const bool light = settings::taskbarIsLight();
+    const IconColors colors = iconColors(*theme_, settings::taskbarIsLight());
     const auto& st = snapshot_.status;
     if (!snapshot_.present || !st.voltageMv) {
-        tray_.update("-.--", 0, theme::kMuted, L"battinfo: bateria não encontrada");
+        tray_.update("-.--", 0, colors.unknown, L"battinfo: bateria não encontrada");
         return;
     }
     const CellEstimate e = cells();
@@ -150,10 +191,10 @@ void App::updateTray() {
     const double level = levelKnown ? std::min(1.0, static_cast<double>(*st.capacityMwh) / snapshot_.info.fullMwh) : 0;
     const double cell = e.series ? pack / e.series : 0;
 
-    uint32_t color = light ? theme::kPrimaryOnLight : theme::kPrimary;
-    if (st.charging) color = light ? theme::kInfoOnLight : theme::kInfo;
-    else if (e.series && cell < kCellCriticalVolts) color = light ? theme::kNegativeOnLight : theme::kNegative;
-    else if (e.series && cell < kCellLowVolts) color = light ? theme::kWarningOnLight : theme::kWarning;
+    uint32_t color = colors.normal;
+    if (st.charging) color = colors.charging;
+    else if (e.series && cell < kCellCriticalVolts) color = colors.critical;
+    else if (e.series && cell < kCellLowVolts) color = colors.warning;
 
     std::wstring tip = e.series ? std::format(L"{} V por célula ({}S)\n", num(cell, 3), e.series) : L"Número de células desconhecido\n";
     tip += L"Pack " + num(pack, 2) + L" V";
@@ -193,8 +234,7 @@ void App::show() {
     // já no DPI certo, restaura o tamanho calculado.
     SetWindowPos(hwnd_, HWND_TOPMOST, x, y, width, height, SWP_SHOWWINDOW);
     SetForegroundWindow(hwnd_);
-    SetTimer(hwnd_, kBlinkTimer, 500, nullptr);
-    InvalidateRect(hwnd_, nullptr, FALSE);
+    applyTheme();
     monitor_.setInterval(kOpenInterval);
 }
 
@@ -216,14 +256,25 @@ void App::menu(POINT at) {
     for (int n = 1; n <= kMaxSeries; ++n) AppendMenuW(series, MF_STRING, kCmdSeries + n, std::format(L"{}S", n).c_str());
     CheckMenuRadioItem(series, kCmdSeries, kCmdSeries + kMaxSeries, kCmdSeries + seriesOverride_, MF_BYCOMMAND);
 
+    const HMENU themes = CreatePopupMenu();
+    AppendMenuW(themes, MF_STRING, kCmdTheme, L"Igual ao do Windows");
+    AppendMenuW(themes, MF_STRING, kCmdTheme + 1, L"Claro");
+    AppendMenuW(themes, MF_STRING, kCmdTheme + 2, L"Escuro");
+    AppendMenuW(themes, MF_STRING, kCmdTheme + 3, L"Terminal");
+    CheckMenuRadioItem(themes, kCmdTheme, kCmdTheme + 3, kCmdTheme + static_cast<UINT>(themeChoice_), MF_BYCOMMAND);
+
     AppendMenuW(root, MF_STRING, kCmdOpen, L"Abrir painel");
     SetMenuDefaultItem(root, kCmdOpen, FALSE);
     AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(series), L"Células em série");
+    AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(themes), L"Tema");
     AppendMenuW(root, MF_STRING, kCmdReport, L"Relatório completo do Windows");
     AppendMenuW(root, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(root, MF_STRING | (settings::startsWithWindows() ? MF_CHECKED : 0), kCmdStartup, L"Iniciar com o Windows");
+    const auto starts = startup::state();
+    AppendMenuW(root, MF_STRING | (starts == startup::State::On ? MF_CHECKED : 0), kCmdStartup,
+                starts == startup::State::Blocked ? L"Iniciar com o Windows (desativado nas Configurações)…" : L"Iniciar com o Windows");
     AppendMenuW(root, MF_STRING, kCmdTaskbar, L"Fixar o ícone na barra de tarefas…");
     AppendMenuW(root, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(root, MF_STRING, kCmdPrivacy, L"Política de privacidade");
     AppendMenuW(root, MF_STRING, kCmdExit, L"Sair");
 
     // Sem isto o menu não fecha ao clicar fora dele.
@@ -237,14 +288,24 @@ void App::command(UINT id) {
     switch (id) {
         case kCmdOpen: show(); return;
         case kCmdReport: openWindowsReport(); return;
-        case kCmdStartup: settings::setStartsWithWindows(!settings::startsWithWindows()); return;
+        case kCmdStartup:
+            // Bloqueado pelo usuário: só a página de aplicativos de inicialização reativa.
+            if (startup::set(startup::state() != startup::State::On) == startup::State::Blocked)
+                ShellExecuteW(nullptr, L"open", L"ms-settings:startupapps", nullptr, nullptr, SW_SHOWNORMAL);
+            return;
         case kCmdTaskbar: ShellExecuteW(nullptr, L"open", L"ms-settings:taskbar", nullptr, nullptr, SW_SHOWNORMAL); return;
+        case kCmdPrivacy: ShellExecuteW(nullptr, L"open", kPrivacyUrl, nullptr, nullptr, SW_SHOWNORMAL); return;
         case kCmdExit: PostQuitMessage(0); return;
     }
     if (id >= kCmdSeries && id <= kCmdSeries + static_cast<UINT>(kMaxSeries)) {
         seriesOverride_ = static_cast<int>(id - kCmdSeries);
         settings::setSeriesOverride(seriesOverride_);
         updateTray();
+    }
+    if (id >= kCmdTheme && id <= kCmdTheme + static_cast<UINT>(ThemeChoice::Terminal)) {
+        themeChoice_ = static_cast<ThemeChoice>(id - kCmdTheme);
+        settings::setThemeChoice(themeChoice_);
+        applyTheme();
     }
 }
 
@@ -290,8 +351,8 @@ LRESULT App::handle(UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         case WM_DISPLAYCHANGE:
-        case WM_SETTINGCHANGE:
-            updateTray();
+        case WM_SETTINGCHANGE:  // inclui a troca entre claro e escuro no Windows
+            applyTheme();
             return 0;
         case WM_TIMER:
             panel_.toggleBlink();
@@ -340,6 +401,9 @@ LRESULT App::handle(UINT msg, WPARAM wp, LPARAM lp) {
             EndMenu();  // o laço do menu consumiria o WM_QUIT
             PostQuitMessage(0);
             return 0;
+        case WM_ENDSESSION:  // fim de sessão ou atualização pela loja
+            if (wp) PostQuitMessage(0);
+            return 0;
         case WM_POWERBROADCAST:
             if (wp == PBT_APMPOWERSTATUSCHANGE || wp == PBT_APMRESUMEAUTOMATIC) {
                 monitor_.refresh();
@@ -359,12 +423,13 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 }  // namespace
 
-int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
+    const bool openPanel = !startup::launchedByWindows(commandLine);
     CreateMutexW(nullptr, FALSE, L"Local\\battinfo.instance");
     // Acesso negado também é "já existe": a primeira instância foi aberta como administrador.
     if (const DWORD error = GetLastError(); error == ERROR_ALREADY_EXISTS || error == ERROR_ACCESS_DENIED) {
         // Já está rodando: a segunda execução só abre o painel da primeira.
-        if (const HWND other = FindWindowW(kClassName, nullptr)) {
+        if (const HWND other = openPanel ? FindWindowW(kClassName, nullptr) : nullptr) {
             DWORD pid = 0;
             GetWindowThreadProcessId(other, &pid);
             AllowSetForegroundWindow(pid);
@@ -386,12 +451,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (!hwnd) return 1;
     const DWM_WINDOW_CORNER_PREFERENCE corner = DWMWCP_ROUND;
     DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, sizeof corner);
-    const COLORREF border = RGB(0x1A, 0x3A, 0x1A);
-    DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &border, sizeof border);
+
+    // A loja fecha o app para atualizar; com isto o Windows o reabre em seguida.
+    RegisterApplicationRestart(startup::kQuietArgument, RESTART_NO_CRASH | RESTART_NO_HANG | RESTART_NO_REBOOT);
 
     MSG msg{};
     {
-        App app(hwnd);
+        App app(hwnd, openPanel);
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&app));
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
             TranslateMessage(&msg);

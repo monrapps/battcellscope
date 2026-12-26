@@ -1,4 +1,4 @@
-// Paleta Matrix (skill matrix-theme) e formatação de números em pt-BR.
+// Temas do painel e do ícone, e formatação de números em pt-BR.
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -6,29 +6,47 @@
 #include <format>
 #include <string>
 
-namespace theme {
-inline constexpr uint32_t kBg = 0x000000;
-inline constexpr uint32_t kCard = 0x0A0A0A;
-inline constexpr uint32_t kBorder = 0x1A3A1A;
-inline constexpr uint32_t kText = 0xB0FFB0;
-inline constexpr uint32_t kPrimary = 0x00FF41;
-inline constexpr uint32_t kSecondary = 0x00CC33;
-inline constexpr uint32_t kMuted = 0x4A7A4A;
-inline constexpr uint32_t kInfo = 0x00CCFF;
-inline constexpr uint32_t kWarning = 0xFFAA00;
-inline constexpr uint32_t kNegative = 0xFF3333;
+// Escolha gravada nas preferências: os valores não podem mudar.
+enum class ThemeChoice { System = 0, Light = 1, Dark = 2, Terminal = 3 };
 
-// Partes da barra de consumo, da mais clara para a mais escura.
-inline constexpr uint32_t kPrograms = 0x00FF41;
-inline constexpr uint32_t kChip = 0x00992B;
-inline constexpr uint32_t kOther = 0x2F5F2F;
+struct Theme {
+    bool terminal;  // aparência de terminal: dígitos de sete segmentos, letra monoespaçada, brilho e cursor
+    uint32_t background, card, border, track;
+    uint32_t text, strong, section, muted;       // strong: valores em destaque
+    uint32_t accent;                             // gráfico, barra de carga e realces
+    uint32_t charging, warning, critical;
+    uint32_t programs, chip, other;              // partes da barra de consumo
+};
 
-// Versões escuras para o ícone sobre a barra de tarefas clara.
-inline constexpr uint32_t kPrimaryOnLight = 0x007A1F;
-inline constexpr uint32_t kInfoOnLight = 0x006A99;
-inline constexpr uint32_t kWarningOnLight = 0xA86400;
-inline constexpr uint32_t kNegativeOnLight = 0xC00000;
-}  // namespace theme
+inline constexpr Theme kTerminalTheme{
+    true, 0x000000, 0x0A0A0A, 0x1A3A1A, 0x1A3A1A, 0xB0FFB0, 0x00FF41, 0x00CC33, 0x4A7A4A,
+    0x00FF41, 0x00CCFF, 0xFFAA00, 0xFF3333, 0x00FF41, 0x00992B, 0x2F5F2F};
+inline constexpr Theme kDarkTheme{
+    false, 0x202020, 0x2D2D2D, 0x3A3A3A, 0x3A3A3A, 0xE6E6E6, 0xFFFFFF, 0xFFFFFF, 0xA6A6A6,
+    0x4C9FF0, 0x4CC764, 0xFBB315, 0xFF7A70, 0x4C9FF0, 0x2B62A0, 0x6E6E6E};
+inline constexpr Theme kLightTheme{
+    false, 0xFAFAFA, 0xFFFFFF, 0xE2E2E2, 0xE2E2E2, 0x2B2B2B, 0x111111, 0x111111, 0x616161,
+    0x1F6FD0, 0x0B7A1E, 0x8F5600, 0xC42B1C, 0x1F6FD0, 0x8DBBF0, 0xA8A8A8};
+
+inline const Theme& themeFor(ThemeChoice choice, bool systemIsLight) {
+    switch (choice) {
+        case ThemeChoice::Light: return kLightTheme;
+        case ThemeChoice::Dark: return kDarkTheme;
+        case ThemeChoice::Terminal: return kTerminalTheme;
+        default: return systemIsLight ? kLightTheme : kDarkTheme;
+    }
+}
+
+// O ícone fica sobre a barra de tarefas, que tem o próprio modo claro ou escuro.
+struct IconColors { uint32_t normal, charging, warning, critical, unknown; };
+
+inline constexpr IconColors iconColors(const Theme& theme, bool taskbarIsLight) {
+    if (theme.terminal)
+        return taskbarIsLight ? IconColors{0x007A1F, 0x006A99, 0xA86400, 0xC00000, 0x4A7A4A}
+                              : IconColors{0x00FF41, 0x00CCFF, 0xFFAA00, 0xFF3333, 0x4A7A4A};
+    return taskbarIsLight ? IconColors{0x1B1B1B, 0x0B7A1E, 0xA05F00, 0xC42B1C, 0x767676}
+                          : IconColors{0xFFFFFF, 0x5FE07A, 0xFFC040, 0xFF7A70, 0x9A9A9A};
+}
 
 // Tensões sob carga em que a célula está perto do fim e no fim da faixa útil.
 inline constexpr double kCellLowVolts = 3.50;

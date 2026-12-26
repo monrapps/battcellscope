@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
-project(battinfo VERSION 0.1.0 LANGUAGES CXX RC)
+# A versão do executável e a do pacote saem daqui.
+project(battinfo VERSION 1.0.0 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -21,11 +22,18 @@ add_executable(battinfo WIN32
     src/monitor.cpp
     src/panel.cpp
     src/settings.cpp
+    src/startup.cpp
     src/tray.cpp
     res/battinfo.rc
     res/battinfo.manifest)
-set_source_files_properties(res/battinfo.rc PROPERTIES OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/res/battinfo.ico)
-target_link_libraries(battinfo PRIVATE battcore setupapi pdh ntdll dxgi d2d1 dwrite dwmapi shcore shell32 user32 gdi32 advapi32)
+set_source_files_properties(res/battinfo.rc PROPERTIES
+    OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/res/battinfo.ico
+    COMPILE_DEFINITIONS "APP_MAJOR=${PROJECT_VERSION_MAJOR};APP_MINOR=${PROJECT_VERSION_MINOR};APP_PATCH=${PROJECT_VERSION_PATCH}")
+target_link_libraries(battinfo PRIVATE battcore setupapi pdh ntdll dxgi d2d1 dwrite dwmapi shcore shell32 user32 gdi32 advapi32 runtimeobject)
+
+# Ferramenta de desenvolvimento: imagens do painel com dados de demonstração.
+add_executable(battinfo_shots EXCLUDE_FROM_ALL tools/shots.cpp src/panel.cpp)
+target_link_libraries(battinfo_shots PRIVATE battcore d2d1 dwrite windowscodecs ole32 user32)
 
 enable_testing()
 add_executable(battinfo_tests tests/tests.cpp)
