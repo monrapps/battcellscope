@@ -10,13 +10,24 @@ param([switch]$Register, [switch]$Unregister)
 $ErrorActionPreference = 'Stop'
 
 $identity = Get-Content "$PSScriptRoot\packaging\identity.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+$layout = "$PSScriptRoot\build\package"
+# Pela pasta, e não pelo nome: acha o teste mesmo depois de trocar a identidade e nunca toca na
+# versão instalada pela loja.
+function Remove-TestPackage { Get-AppxPackage | Where-Object InstallLocation -eq $layout | Remove-AppxPackage }
 if ($Unregister) {
-    Get-AppxPackage $identity.name | Remove-AppxPackage
+    Remove-TestPackage
     return
 }
 if ((Get-Content "$PSScriptRoot\CMakeLists.txt" -Raw) -notmatch 'project\(battinfo VERSION (\d+\.\d+\.\d+)') { throw 'Versão não encontrada no CMakeLists.txt.' }
 $version = $Matches[1]
 
+if ($Register) {
+    # Só uma instância roda por vez: a que estiver aberta impediria testar a do pacote.
+    foreach ($running in Get-Process battinfo -ErrorAction SilentlyContinue) {
+        taskkill /PID $running.Id | Out-Null
+        if (-not $running.WaitForExit(3000)) { $running | Stop-Process -Force }
+    }
+}
 & "$PSScriptRoot\build.ps1"
 $exe = "$PSScriptRoot\build\Release\battinfo.exe"
 
@@ -25,11 +36,10 @@ if (-not $kit) { throw 'makeappx.exe não encontrado. Instale o Windows SDK.' }
 $tools = $kit.DirectoryName
 
 # O pacote registrado para teste usa esta pasta: precisa sair antes de ela ser refeita.
-$layout = "$PSScriptRoot\build\package"
-Get-AppxPackage $identity.name | Where-Object InstallLocation -eq $layout | Remove-AppxPackage
+Remove-TestPackage
 if (Test-Path $layout) { Remove-Item $layout -Recurse -Force }
 New-Item -ItemType Directory -Force $layout, "$PSScriptRoot\dist" | Out-Null
-Copy-Item $exe $layout
+Copy-Item $exe, "$PSScriptRoot\LICENSE" $layout  # a GPL exige que a licença acompanhe o programa
 Copy-Item "$PSScriptRoot\packaging\Assets", "$PSScriptRoot\packaging\Strings" $layout -Recurse
 
 function Protect-Xml([string]$text) { [Security.SecurityElement]::Escape($text) }
@@ -52,8 +62,8 @@ if ($LASTEXITCODE) { throw 'makepri new falhou.' }
 Remove-Item "$layout\Strings" -Recurse  # os textos já estão no resources.pri
 
 $base = "$PSScriptRoot\dist\battinfo-$version-x64"
-& "$tools\makeappx.exe" pack /o /h SHA256 /d $layout /p "$base.msix" | Out-Null
-if ($LASTEXITCODE) { throw 'makeappx falhou.' }
+$log = & "$tools\makeappx.exe" pack /o /h SHA256 /d $layout /p "$base.msix"
+if ($LASTEXITCODE) { $log | Out-Host; throw 'makeappx falhou.' }
 
 # Versão portátil: o mesmo executável, sem instalador.
 $portable = "$PSScriptRoot\build\portable"
@@ -62,7 +72,7 @@ New-Item -ItemType Directory $portable | Out-Null
 Copy-Item $exe, "$PSScriptRoot\README.md", "$PSScriptRoot\PRIVACY.md", "$PSScriptRoot\LICENSE" $portable
 Compress-Archive "$portable\*" "$base-portatil.zip" -Force
 $hashes = Get-ChildItem "$base.msix", "$base-portatil.zip" | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_).Hash.ToLower(), $_.Name }
-[IO.File]::WriteAllLines("$PSScriptRoot\dist\SHA256SUMS.txt", [string[]]$hashes)
+[IO.File]::WriteAllText("$PSScriptRoot\dist\SHA256SUMS.txt", (($hashes -join "`n") + "`n"))
 $hashes
 
 if ($identity.publisher -notmatch '^CN=[0-9A-Fa-f]{8}-') {
