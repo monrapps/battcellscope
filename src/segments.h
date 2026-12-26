@@ -11,6 +11,6 @@ struct RectF { float x, y, w, h; };
 std::vector<RectF> segmentRects(std::string_view text, float digitW, float digitH, float stroke, float gap);
 float segmentTextWidth(std::string_view text, float digitW, float stroke, float gap);
 
-// Ícone size x size em BGRA pré-multiplicado, de cima para baixo: o valor em
+// Ícone size x size em BGRA com alfa direto, de cima para baixo: o valor em
 // destaque e, embaixo, uma barra com o nível de carga (0..1).
 std::vector<uint32_t> renderIcon(int size, std::string_view text, double level, uint32_t rgb);

@@ -61,8 +61,7 @@ std::vector<uint32_t> renderIcon(int size, std::string_view text, double level, 
             for (int i = std::max(0, x); i < std::min(size, x + w); ++i) px[static_cast<size_t>(j) * size + i] = argb;
     };
     const uint32_t solid = 0xFF000000u | rgb;
-    const uint32_t dim = 0x50000000u | ((rgb >> 16 & 0xFF) * 0x50 / 255) << 16 |
-                         ((rgb >> 8 & 0xFF) * 0x50 / 255) << 8 | ((rgb & 0xFF) * 0x50 / 255);
+    const uint32_t dim = 0x50000000u | rgb;
 
     const int stroke = std::max(1, static_cast<int>(size * 3 / 32.0 + 0.25));
     const int dot = std::max(1, stroke - 1);

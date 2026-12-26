@@ -1,0 +1,94 @@
+#include "tray.h"
+
+#include <cstring>
+#include <format>
+
+#include "segments.h"
+
+namespace {
+
+int iconSize() {
+    const HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+    return GetSystemMetricsForDpi(SM_CXSMICON, taskbar ? GetDpiForWindow(taskbar) : GetDpiForSystem());
+}
+
+HICON makeIcon(int size, const std::string& text, double level, uint32_t rgb) {
+    BITMAPINFO bmi{};
+    bmi.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+    void* bits = nullptr;
+    ICONINFO info{};
+    info.fIcon = TRUE;
+    info.hbmColor = CreateDIBSection(nullptr, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    info.hbmMask = CreateBitmap(size, size, 1, 1, nullptr);
+    HICON icon = nullptr;
+    if (info.hbmColor && info.hbmMask) {
+        const auto px = renderIcon(size, text, level, rgb);
+        std::memcpy(bits, px.data(), px.size() * sizeof(uint32_t));
+        icon = CreateIconIndirect(&info);
+    }
+    if (info.hbmColor) DeleteObject(info.hbmColor);
+    if (info.hbmMask) DeleteObject(info.hbmMask);
+    return icon;
+}
+
+}  // namespace
+
+Tray::Tray(HWND owner, UINT callbackMessage) {
+    data_.cbSize = sizeof data_;
+    data_.hWnd = owner;
+    data_.uID = 1;
+    data_.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
+    data_.uCallbackMessage = callbackMessage;
+    data_.uVersion = NOTIFYICON_VERSION_4;
+}
+
+Tray::~Tray() {
+    if (added_) Shell_NotifyIconW(NIM_DELETE, &data_);
+    if (data_.hIcon) DestroyIcon(data_.hIcon);
+}
+
+void Tray::update(const std::string& text, double level, uint32_t rgb, const std::wstring& tip) {
+    const int size = iconSize();
+    const std::wstring key =
+        std::format(L"{}|{}|{}|{}", size, std::wstring(text.begin(), text.end()), static_cast<int>(level * size + 0.5), rgb);
+    const bool sameIcon = key == drawn_;
+    if (added_ && sameIcon && tip == data_.szTip) return;
+
+    HICON old = nullptr;
+    if (!sameIcon) {
+        if (const HICON icon = makeIcon(size, text, level, rgb)) {
+            old = data_.hIcon;
+            data_.hIcon = icon;
+            drawn_ = key;
+        }
+    }
+    wcsncpy_s(data_.szTip, tip.c_str(), _TRUNCATE);
+    push();
+    if (old) DestroyIcon(old);
+}
+
+void Tray::recreate() {
+    added_ = false;
+    push();
+}
+
+void Tray::push() {
+    if (added_ && Shell_NotifyIconW(NIM_MODIFY, &data_)) return;
+    // No logon o Explorer pode ainda não estar pronto; a próxima leitura tenta de novo.
+    added_ = Shell_NotifyIconW(NIM_ADD, &data_);
+    if (added_) Shell_NotifyIconW(NIM_SETVERSION, &data_);
+}
+
+RECT Tray::rect() const {
+    NOTIFYICONIDENTIFIER id{};
+    id.cbSize = sizeof id;
+    id.hWnd = data_.hWnd;
+    id.uID = data_.uID;
+    RECT r{};
+    if (FAILED(Shell_NotifyIconGetRect(&id, &r))) {
+        POINT p{};
+        GetCursorPos(&p);
+        r = {p.x, p.y, p.x, p.y};
+    }
+    return r;
+}
