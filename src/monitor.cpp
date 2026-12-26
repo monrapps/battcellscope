@@ -46,6 +46,7 @@ void Monitor::refresh() {
 
 void Monitor::run() {
     BatteryDevice device;
+    EnergySampler energy;
     BatteryInfo info;
     uint64_t infoTick = 0;
     bool lastAc = false;
@@ -54,7 +55,7 @@ void Monitor::run() {
     while (!stop_) {
         kick_ = false;
         lock.unlock();
-        publish(device, info, infoTick, lastAc);
+        publish(device, energy, info, infoTick, lastAc);
         lock.lock();
         const auto awake = [this] { return stop_ || kick_; };
         if (paused_) wake_.wait(lock, awake);
@@ -62,7 +63,7 @@ void Monitor::run() {
     }
 }
 
-void Monitor::publish(BatteryDevice& device, BatteryInfo& info, uint64_t& infoTick, bool& lastAc) {
+void Monitor::publish(BatteryDevice& device, EnergySampler& energy, BatteryInfo& info, uint64_t& infoTick, bool& lastAc) {
     auto status = device.isOpen() ? device.readStatus() : std::nullopt;
     if (!status) {
         infoTick = 0;
@@ -80,6 +81,11 @@ void Monitor::publish(BatteryDevice& device, BatteryInfo& info, uint64_t& infoTi
         snapshot->present = true;
         snapshot->info = info;
         snapshot->status = *status;
+        snapshot->energy = energy.read();
+        if (snapshot->energy) {
+            snapshot->energy->acOnline = status->acOnline;
+            if (!info.relativeUnits) snapshot->energy->batteryMw = status->rateMw;
+        }
     }
     if (PostMessageW(target_, message_, 0, reinterpret_cast<LPARAM>(snapshot.get()))) snapshot.release();
 }

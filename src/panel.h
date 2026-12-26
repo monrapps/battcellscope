@@ -11,12 +11,14 @@
 #include <vector>
 
 #include "cells.h"
+#include "consumption.h"
 #include "history.h"
 #include "monitor.h"
 
 struct PanelData {
     const Snapshot& snapshot;
     const History& history;
+    const Consumption* consumption;  // nulo se o processador não informa o consumo
     CellEstimate cells;
     bool manualSeries = false;
 };
@@ -25,7 +27,7 @@ class Panel {
 public:
     // Tamanho do conteúdo, em DIPs.
     static constexpr float kWidth = 480;
-    static constexpr float kHeight = 668;
+    static constexpr float kHeight = 832;
 
     explicit Panel(HWND hwnd);
 
@@ -50,6 +52,7 @@ private:
     void drawHero(const PanelData& data);
     void drawCharge(const PanelData& data, float y);
     void drawChart(const PanelData& data, float y);
+    void drawConsumption(const PanelData& data, float y);
     void drawSection(const wchar_t* title, const std::vector<Row>& rows, float x, float y);
 
     void fill(const D2D1_RECT_F& r, uint32_t rgb, float alpha = 1);

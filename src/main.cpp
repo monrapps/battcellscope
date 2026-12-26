@@ -12,6 +12,7 @@
 #include <thread>
 
 #include "cells.h"
+#include "consumption.h"
 #include "history.h"
 #include "monitor.h"
 #include "panel.h"
@@ -82,9 +83,11 @@ private:
     int seriesOverride_;
     Snapshot snapshot_;
     History history_;
+    Consumption consumption_;
     CellInference inference_;
     std::wstring batteryKey_;
     bool nominalSaved_ = false;
+    bool energyKnown_ = false;  // o processador informa quanto consome
     uint64_t hiddenTick_ = 0;
     bool closedByIcon_ = false;  // o painel fechou porque o botão desceu sobre o ícone
     HPOWERNOTIFY displayNotify_;
@@ -124,6 +127,11 @@ void App::onSnapshot(std::unique_ptr<Snapshot> snapshot) {
             settings::setNominalMv(key, *nominal);
             nominalSaved_ = true;
         }
+    }
+    if (snapshot_.energy) {
+        consumption_.add(std::move(*snapshot_.energy));
+        snapshot_.energy.reset();
+        energyKnown_ = true;
     }
     updateTray();
     if (IsWindowVisible(hwnd_)) InvalidateRect(hwnd_, nullptr, FALSE);
@@ -267,7 +275,7 @@ LRESULT App::handle(UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_PAINT:
-            panel_.paint({snapshot_, history_, cells(), seriesOverride_ != 0});
+            panel_.paint({snapshot_, history_, energyKnown_ ? &consumption_ : nullptr, cells(), seriesOverride_ != 0});
             return 0;
         case WM_ERASEBKGND:
             return 1;

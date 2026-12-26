@@ -294,10 +294,11 @@ void Panel::draw(const PanelData& d) {
         {L"Alerta em", energy(info.alertMwh, d), theme::kText}};
 
     const float right = kMargin + kColumn + kColumnGap;
-    drawSection(L"FLUXO", flow, kMargin, 344);
-    drawSection(L"TEMPO", time, right, 344);
-    drawSection(L"CAPACIDADE", capacityRows, kMargin, 460);
-    drawSection(L"BATERIA", identity, right, 460);
+    drawSection(L"FLUXO", flow, kMargin, 334);
+    drawSection(L"TEMPO", time, right, 334);
+    drawConsumption(d, 448);
+    drawSection(L"CAPACIDADE", capacityRows, kMargin, 624);
+    drawSection(L"BATERIA", identity, right, 624);
 
     text(L"n/d: o firmware não informa · botão direito no ícone: opções", small_.Get(),
          {kMargin, kHeight - 28, kWidth - kMargin, kHeight - 10}, theme::kMuted);
@@ -431,6 +432,52 @@ void Panel::drawChart(const PanelData& d, float y) {
         brush_->SetColor(D2D1::ColorF(theme::kSecondary));
         target_->DrawRectangle(box, brush_.Get());
         text(tip, small_.Get(), {box.left, box.top + 3, box.right, box.bottom}, theme::kText, DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+}
+
+void Panel::drawConsumption(const PanelData& d, float y) {
+    constexpr float right = kWidth - kMargin, wattsRight = right - 96;
+    heading(L"CONSUMO POR PROGRAMA", section_.Get(), kMargin, y, theme::kSecondary);
+    line(kMargin, y + 19, right, y + 19, theme::kBorder);
+    if (!d.consumption || !d.consumption->ready()) {
+        text(d.consumption ? L"Medindo…" : L"n/d: este processador não informa quanto consome.", body_.Get(),
+             {kMargin, y + 26, right, y + 46}, theme::kMuted);
+        return;
+    }
+    text(L"último minuto", small_.Get(), {wattsRight - 100, y + 2, wattsRight, y + 18}, theme::kMuted, DWRITE_TEXT_ALIGNMENT_TRAILING);
+    text(d.snapshot.status.acOnline ? L"na tomada" : L"na bateria", small_.Get(), {wattsRight, y + 2, right, y + 18},
+         theme::kMuted, DWRITE_TEXT_ALIGNMENT_TRAILING);
+
+    struct Part { const wchar_t* label; double mw; uint32_t color; };
+    const PowerBreakdown b = d.consumption->breakdown();
+    std::vector<Part> parts = {{L"programas", b.programsMw, theme::kPrograms}, {L"chip e memória", b.chipMw, theme::kChip}};
+    if (b.otherMw) parts.push_back({L"tela e outros", *b.otherMw, theme::kOther});
+    double total = 0;
+    for (const Part& p : parts) total += p.mw;
+
+    float x = kMargin, labelX = kMargin;
+    const float usable = right - kMargin - 2 * static_cast<float>(parts.size() - 1);
+    for (const Part& p : parts) {
+        const float width = total > 0 ? usable * static_cast<float>(p.mw / total) : 0;
+        fill({x, y + 26, x + width, y + 34}, p.color);
+        x += width + 2;
+        const std::wstring label = std::format(L"{} {} W", p.label, num(p.mw / 1000, 1));
+        fill({labelX, y + 43, labelX + 7, y + 50}, p.color);
+        text(label, small_.Get(), {labelX + 12, y + 39, right, y + 54}, theme::kText);
+        labelX += 12 + label.size() * 6.2f + 14;
+    }
+
+    y += 60;
+    const auto apps = d.consumption->top(5);
+    for (const AppConsumption& app : apps) {
+        if (apps.front().mw > 0)
+            fill({kMargin, y - 1, kMargin + (right - kMargin) * static_cast<float>(app.mw / apps.front().mw), y + kRowHeight - 3}, theme::kPrimary, 0.08f);
+        text(app.name, body_.Get(), {kMargin + 4, y, wattsRight - 64, y + kRowHeight}, theme::kText);
+        text(num(app.mw / 1000, 2) + L" W", body_.Get(), {wattsRight - 64, y, wattsRight, y + kRowHeight}, theme::kPrimary,
+             DWRITE_TEXT_ALIGNMENT_TRAILING);
+        text(app.mwh < 1000 ? num(app.mwh, app.mwh < 10 ? 1 : 0) + L" mWh" : num(app.mwh / 1000, 2) + L" Wh", body_.Get(),
+             {wattsRight, y, right - 4, y + kRowHeight}, theme::kMuted, DWRITE_TEXT_ALIGNMENT_TRAILING);
+        y += kRowHeight;
     }
 }
 

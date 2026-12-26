@@ -18,6 +18,11 @@ inline constexpr uint32_t kInfo = 0x00CCFF;
 inline constexpr uint32_t kWarning = 0xFFAA00;
 inline constexpr uint32_t kNegative = 0xFF3333;
 
+// Partes da barra de consumo, da mais clara para a mais escura.
+inline constexpr uint32_t kPrograms = 0x00FF41;
+inline constexpr uint32_t kChip = 0x00992B;
+inline constexpr uint32_t kOther = 0x2F5F2F;
+
 // Versões escuras para o ícone sobre a barra de tarefas clara.
 inline constexpr uint32_t kPrimaryOnLight = 0x007A1F;
 inline constexpr uint32_t kInfoOnLight = 0x006A99;

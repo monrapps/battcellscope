@@ -11,12 +11,13 @@ add_compile_definitions(UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WIN
 add_compile_options(/utf-8 /W4 /permissive- /EHsc)
 
 # Lógica pura, sem janela nem driver: é o que os testes cobrem.
-add_library(battcore STATIC src/cells.cpp src/history.cpp src/segments.cpp)
+add_library(battcore STATIC src/cells.cpp src/consumption.cpp src/history.cpp src/segments.cpp)
 target_include_directories(battcore PUBLIC src)
 
 add_executable(battinfo WIN32
     src/main.cpp
     src/battery.cpp
+    src/energy.cpp
     src/monitor.cpp
     src/panel.cpp
     src/settings.cpp
@@ -24,7 +25,7 @@ add_executable(battinfo WIN32
     res/battinfo.rc
     res/battinfo.manifest)
 set_source_files_properties(res/battinfo.rc PROPERTIES OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/res/battinfo.ico)
-target_link_libraries(battinfo PRIVATE battcore setupapi d2d1 dwrite dwmapi shcore shell32 user32 gdi32 advapi32)
+target_link_libraries(battinfo PRIVATE battcore setupapi pdh ntdll dxgi d2d1 dwrite dwmapi shcore shell32 user32 gdi32 advapi32)
 
 enable_testing()
 add_executable(battinfo_tests tests/tests.cpp)

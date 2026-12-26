@@ -1,8 +1,10 @@
 #include <cmath>
 #include <cstdio>
+#include <string>
 #include <vector>
 
 #include "cells.h"
+#include "consumption.h"
 #include "history.h"
 #include "segments.h"
 
@@ -161,6 +163,106 @@ static void segmentsStayInsideAndDoNotOverlap() {
     }
 }
 
+static const AppConsumption* find(const std::vector<AppConsumption>& apps, const std::wstring& name) {
+    for (const auto& a : apps) if (a.name == name) return &a;
+    return nullptr;
+}
+static bool near(double a, double b, double tolerance = 0.01) { return std::abs(a - b) <= tolerance; }
+
+// Uma hora entre leituras deixa mWh e mW com o mesmo valor.
+static constexpr uint64_t kHour = 3600000;
+
+static void consumptionSplitsMeasuredEnergy() {
+    Consumption c;
+    c.add({0, false, -10000, 100, 50, 10, 5, 1000, 0, false, {{1, 7, L"a", 0, 0}, {2, 7, L"b", 0, 0}, {3, 7, L"b", 0, 0}}});
+    CHECK(!c.ready() && c.top(5).empty());
+    // Núcleos: 4000 mWh em 800 ciclos ocupados, dos quais 100 são de processos que já saíram.
+    c.add({kHour, false, -10000, 6100, 4050, 510, 1005, 2000, 200, false, {{1, 7, L"a", 400, 0}, {2, 7, L"b", 200, 0}, {3, 7, L"b", 100, 0}}});
+    const auto apps = c.top(5);
+    CHECK(c.ready() && apps.size() == 3 && apps[0].name == L"a");
+    CHECK(near(apps[0].mwh, 2000) && near(apps[0].mw, 2000));
+    CHECK(find(apps, L"b") && near(find(apps, L"b")->mwh, 1500));  // dois processos, um programa
+    CHECK(near(apps[2].mwh, 500));                                  // encerrados
+    const auto b = c.breakdown();
+    CHECK(near(b.programsMw, 4000) && near(b.chipMw, 3000) && b.otherMw && near(*b.otherMw, 3000));
+    CHECK(c.top(1).size() == 1);
+}
+
+static void consumptionAttributesGpuOnlyWhenKnown() {
+    Consumption c;
+    c.add({0, false, -9000, 0, 0, 0, 0, 0, 0, false, {{1, 7, L"video", 0, 0}}});
+    // Contador de GPU recém-aberto: o acumulado do processo não é uso deste intervalo.
+    c.add({kHour, false, -9000, 3000, 1000, 2000, 0, 100, 0, true, {{1, 7, L"video", 100, 999999}}});
+    CHECK(near(c.top(1)[0].mwh, 1000) && near(c.breakdown().chipMw, 2000));
+    c.add({2 * kHour, false, -9000, 6000, 2000, 4000, 0, 200, 0, true, {{1, 7, L"video", 200, 1000999}}});
+    CHECK(near(c.top(1)[0].mwh, 4000));
+}
+
+static void consumptionAcceptsNegativeGpuCounters() {
+    Consumption c;
+    const auto read = [&](uint64_t hour, std::optional<int64_t> dwm, std::optional<int64_t> game) {
+        const double h = static_cast<double>(hour);
+        c.add({hour * kHour, false, -9000, h * 1000, 0, h * 1000, 0, hour * 100, hour * 100, true, {{1, 7, L"dwm", 0, dwm}, {2, 7, L"jogo", 0, game}}});
+    };
+    read(0, -5000, 100);
+    read(1, -4700, 200);  // 300 contra 100
+    CHECK(near(find(c.top(5), L"dwm")->mwh, 750) && near(find(c.top(5), L"jogo")->mwh, 250));
+    read(2, std::nullopt, 300);  // a instância sumiu: não é um salto de 4700
+    CHECK(near(find(c.top(5), L"dwm")->mwh, 750) && near(find(c.top(5), L"jogo")->mwh, 1250));
+}
+
+static void consumptionRecoversAfterPause() {
+    Consumption c;
+    uint64_t t = 0, cycles = 0;
+    double energy = 0;
+    const auto step = [&](uint64_t dt, double mw) {
+        t += dt, cycles += dt, energy += mw * static_cast<double>(dt) / 3600000;
+        c.add({t, false, -14000, energy, energy, 0, 0, cycles, 0, false, {{1, 7, L"a", cycles, 0}}});
+    };
+    for (int i = 0; i < 100; ++i) step(2000, 4000);
+    step(8 * kHour, 100);  // tela apagada a noite toda
+    step(2000, 4000);
+    CHECK(near(c.top(1)[0].mw, 4000, 1) && near(*c.breakdown().otherMw, 10000, 1));
+    CHECK(near(c.top(1)[0].mwh, energy, 6));  // o gasto da pausa continua no total
+}
+
+static void consumptionHandlesDiscontinuities() {
+    Consumption c;
+    c.add({0, false, -5000, 0, 0, 0, 0, 0, 0, false, {{1, 7, L"a", 900, 0}}});
+    // O pid 1 agora é outro processo: seus ciclos contam do zero, não de 900.
+    c.add({kHour, false, -5000, 1000, 1000, 0, 0, 100, 0, false, {{1, 8, L"novo", 100, 0}}});
+    CHECK(near(c.top(1)[0].mwh, 1000) && c.top(1)[0].name == L"novo");
+    // Contadores recomeçaram: o intervalo é ignorado, os totais ficam.
+    c.add({2 * kHour, false, -5000, 10, 10, 0, 0, 50, 0, false, {{1, 8, L"novo", 150, 0}}});
+    CHECK(near(c.top(1)[0].mwh, 1000));
+    // Leitura repetida no mesmo instante não divide por zero.
+    c.add({2 * kHour, false, -5000, 20, 20, 0, 0, 60, 0, false, {}});
+    CHECK(std::isfinite(c.top(1)[0].mw));
+    // Plugar começa um período novo, e na tomada não se sabe o consumo total.
+    c.add({3 * kHour, true, 30000, 30, 30, 0, 0, 150, 0, false, {{1, 8, L"novo", 200, 0}}});
+    CHECK(!c.ready() && c.top(5).empty());
+    c.add({4 * kHour, true, 30000, 530, 530, 0, 0, 250, 0, false, {{1, 8, L"novo", 300, 0}}});
+    CHECK(near(c.top(1)[0].mwh, 500) && !c.breakdown().otherMw);
+}
+
+static void consumptionAverageFollowsLastMinute() {
+    Consumption c;
+    uint64_t t = 0, cycles = 0;
+    double energy = 0;
+    const auto run = [&](int steps, double mw) {
+        for (int i = 0; i < steps; ++i) {
+            c.add({t, false, -20000, energy, energy, 0, 0, cycles, 0, false, {{1, 7, L"a", cycles, 0}}});
+            t += 2000, cycles += 1000, energy += mw * 2000 / 3600000;
+        }
+    };
+    run(2, 3000);
+    CHECK(near(c.top(1)[0].mw, 3000, 1));  // já certo no primeiro intervalo
+    run(300, 3000);
+    run(150, 9000);  // cinco minutos depois a média já é a nova
+    CHECK(near(c.top(1)[0].mw, 9000, 60));
+    CHECK(near(c.top(1)[0].mwh, energy, 6));
+}
+
 int main() {
     nominalFromRealReadings();
     nominalFromSyntheticPacks();
@@ -172,6 +274,12 @@ int main() {
     historyAveragesAndResets();
     historyKeepsBoundedWindow();
     segmentsStayInsideAndDoNotOverlap();
+    consumptionSplitsMeasuredEnergy();
+    consumptionAttributesGpuOnlyWhenKnown();
+    consumptionAcceptsNegativeGpuCounters();
+    consumptionRecoversAfterPause();
+    consumptionHandlesDiscontinuities();
+    consumptionAverageFollowsLastMinute();
     std::printf(failures ? "%d falha(s)\n" : "todos os testes passaram\n", failures);
     return failures != 0;
 }

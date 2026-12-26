@@ -6,15 +6,18 @@
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <thread>
 
 #include "battery.h"
+#include "energy.h"
 
 struct Snapshot {
     bool present = false;
     uint64_t tickMs = 0;
     BatteryInfo info;
     BatteryStatus status;
+    std::optional<EnergyReading> energy;
 };
 
 class Monitor {
@@ -32,7 +35,7 @@ public:
 
 private:
     void run();
-    void publish(BatteryDevice& device, BatteryInfo& info, uint64_t& infoTick, bool& lastAc);
+    void publish(BatteryDevice& device, EnergySampler& energy, BatteryInfo& info, uint64_t& infoTick, bool& lastAc);
 
     HWND target_;
     UINT message_;
