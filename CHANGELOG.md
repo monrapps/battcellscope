@@ -1,0 +1,12 @@
+# Histórico de versões
+
+O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
+
+## [Não lançado]
+
+### Adicionado
+
+- Ícone de bandeja com a tensão média por célula e o nível de carga.
+- Inferência do número de células em série, com confiança e ajuste manual.
+- Painel com tensão, gráfico, fluxo, tempo, capacidade e identificação da bateria.
+- Início com o Windows e atalho para o relatório de bateria do sistema.
