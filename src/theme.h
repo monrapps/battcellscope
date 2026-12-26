@@ -1,10 +1,6 @@
-// Temas do painel e do ícone, e formatação de números em pt-BR.
+// Temas do painel e do ícone.
 #pragma once
-#include <algorithm>
-#include <cmath>
 #include <cstdint>
-#include <format>
-#include <string>
 
 // Escolha gravada nas preferências: os valores não podem mudar.
 enum class ThemeChoice { System = 0, Light = 1, Dark = 2, Terminal = 3 };
@@ -51,18 +47,3 @@ inline constexpr IconColors iconColors(const Theme& theme, bool taskbarIsLight) 
 // Tensões sob carga em que a célula está perto do fim e no fim da faixa útil.
 inline constexpr double kCellLowVolts = 3.50;
 inline constexpr double kCellCriticalVolts = 3.30;
-
-inline std::wstring num(double v, int decimals) {
-    std::wstring s = std::format(L"{:.{}f}", std::abs(v), decimals);
-    const bool isZero = s.find_first_not_of(L"0.") == std::wstring::npos;
-    std::ranges::replace(s, L'.', L',');
-    return v < 0 && !isZero ? L"\u2212" + s : s;
-}
-
-inline std::wstring duration(uint64_t seconds) {
-    const uint64_t minutes = (seconds + 30) / 60;
-    if (minutes < 1) return L"< 1 min";
-    if (minutes < 60) return std::format(L"{} min", minutes);
-    if (minutes < 48 * 60) return std::format(L"{}h {:02}min", minutes / 60, minutes % 60);
-    return std::format(L"{} dias", minutes / (24 * 60));
-}

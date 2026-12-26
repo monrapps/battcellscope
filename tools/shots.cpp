@@ -12,7 +12,7 @@
 #include <string>
 
 #include "panel.h"
-#include "segments.h"
+#include "text.h"
 
 using Microsoft::WRL::ComPtr;
 
@@ -71,7 +71,7 @@ struct Demo {
         snapshot.status = {charging, charging, !charging, false, static_cast<uint32_t>(full * level), static_cast<uint32_t>(last.packMv), rate};
 
         struct App { const wchar_t* name; uint64_t cycles; };
-        const App apps[] = {{L"msedge", 460}, {L"Teams", 270}, {L"Code", 190}, {L"dwm", 110}, {L"serviços do Windows", 60}, {L"explorer", 25}};
+        const App apps[] = {{L"msedge", 460}, {L"Teams", 270}, {L"Code", 190}, {L"dwm", 110}, {tr().services, 60}, {L"explorer", 25}};
         for (uint64_t step = 0; step < 90; ++step) {
             EnergyReading r;
             r.tickMs = 1000 + step * 60000;
@@ -89,16 +89,7 @@ struct Demo {
     PanelData data() const { return {snapshot, history, &consumption, {4, Confidence::High, 15600}, false}; }
 };
 
-}  // namespace
-
-int wmain(int argc, wchar_t** argv) {
-    if (argc < 2 || FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)) ||
-        FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) ||
-        FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, d2d.GetAddressOf()))) {
-        std::puts("uso: battinfo_shots <pasta de saída>");
-        return 1;
-    }
-    const std::wstring out = std::wstring(argv[1]) + L"\\";
+bool drawAll(const std::wstring& out) {
     const Demo discharging(false), charging(true, 0.47), low(false, 0.06);
     Snapshot critical = low.snapshot;
     critical.status.voltageMv = 13720;
@@ -124,6 +115,27 @@ int wmain(int argc, wchar_t** argv) {
         canvas.target->BeginDraw();
         panel.render(canvas.target.Get(), s.data);
         ok = SUCCEEDED(canvas.target->EndDraw()) && canvas.save(out + s.name + L".png") && ok;
+    }
+    return ok;
+}
+
+}  // namespace
+
+int wmain(int argc, wchar_t** argv) {
+    if (argc < 2 || FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)) ||
+        FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) ||
+        FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, d2d.GetAddressOf()))) {
+        std::puts("uso: battinfo_shots <pasta de saída>");
+        return 1;
+    }
+    const std::wstring out = std::wstring(argv[1]) + L"\\";
+    // Uma pasta por idioma, para conferir se os textos cabem nos dois.
+    bool ok = true;
+    for (const bool portuguese : {true, false}) {
+        setLanguage(portuguese, portuguese ? L',' : L'.');
+        const std::wstring folder = out + (portuguese ? L"pt\\" : L"en\\");
+        CreateDirectoryW(folder.c_str(), nullptr);
+        ok = drawAll(folder) && ok;
     }
     return ok ? 0 : 1;
 }

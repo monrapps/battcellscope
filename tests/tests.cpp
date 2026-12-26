@@ -7,6 +7,7 @@
 #include "consumption.h"
 #include "history.h"
 #include "segments.h"
+#include "text.h"
 
 static int failures = 0;
 #define CHECK(cond) \
@@ -263,7 +264,27 @@ static void consumptionAverageFollowsLastMinute() {
     CHECK(near(c.top(1)[0].mwh, energy, 6));
 }
 
+static void textsAreCompleteInBothLanguages() {
+    static_assert(sizeof(Text) % sizeof(const wchar_t*) == 0);
+    for (const bool portuguese : {true, false}) {
+        setLanguage(portuguese, portuguese ? L',' : L'.');
+        const auto* fields = reinterpret_cast<const wchar_t* const*>(&tr());
+        for (size_t i = 0; i < sizeof(Text) / sizeof *fields; ++i) CHECK(fields[i] && *fields[i]);
+        // Um modelo com chaves erradas lança exceção em tempo de execução.
+        for (const wchar_t* one : {tr().ago, tr().inSeries, tr().needsBattery, tr().tipPack, tr().tipLeft, tr().tipFull, tr().tipNoBattery, tr().automaticCells, tr().days})
+            CHECK(phrase(one, L"#").find(L'#') != std::wstring::npos);
+        CHECK(phrase(tr().minMax, L"1", L"2").find(L'2') != std::wstring::npos);
+        CHECK(phrase(tr().tipCell, L"4", 4).find(L"(4S)") != std::wstring::npos);
+    }
+    CHECK(num(-1.25, 2) == L"\u22121.25" && num(-0.001, 1) == L"0.0");
+    CHECK(duration(10) == L"< 1 min" && duration(59 * 60) == L"59 min" && duration(3 * 3600 + 120) == L"3h 02min" && duration(72 * 3600) == L"3 days");
+    setLanguage(true, L',');
+    CHECK(num(4.255, 2) == L"4,25" || num(4.255, 2) == L"4,26");
+    CHECK(duration(72 * 3600) == L"3 dias");
+}
+
 int main() {
+    textsAreCompleteInBothLanguages();
     nominalFromRealReadings();
     nominalFromSyntheticPacks();
     nominalAbsentWhenFirmwareReportsMwh();

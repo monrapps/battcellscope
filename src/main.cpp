@@ -18,6 +18,7 @@
 #include "panel.h"
 #include "settings.h"
 #include "startup.h"
+#include "text.h"
 #include "theme.h"
 #include "tray.h"
 
@@ -182,7 +183,7 @@ void App::updateTray() {
     const IconColors colors = iconColors(*theme_, settings::taskbarIsLight());
     const auto& st = snapshot_.status;
     if (!snapshot_.present || !st.voltageMv) {
-        tray_.update("-.--", 0, colors.unknown, L"battinfo: bateria não encontrada");
+        tray_.update("-.--", 0, colors.unknown, phrase(tr().tipNoBattery, kAppName));
         return;
     }
     const CellEstimate e = cells();
@@ -196,13 +197,13 @@ void App::updateTray() {
     else if (e.series && cell < kCellCriticalVolts) color = colors.critical;
     else if (e.series && cell < kCellLowVolts) color = colors.warning;
 
-    std::wstring tip = e.series ? std::format(L"{} V por célula ({}S)\n", num(cell, 3), e.series) : L"Número de células desconhecido\n";
-    tip += L"Pack " + num(pack, 2) + L" V";
+    std::wstring tip = e.series ? phrase(tr().tipCell, num(cell, 3), e.series) : std::wstring(tr().tipUnknownCells);
+    tip += L"\n" + phrase(tr().tipPack, num(pack, 2));
     if (levelKnown) tip += L" · " + num(level * 100, 0) + L" %";
     if (st.rateMw && !snapshot_.info.relativeUnits) tip += std::format(L"\n{} W", num(*st.rateMw / 1000.0, 1));
     if (const uint32_t mwh = st.capacityMwh.value_or(0)) {
-        if (const auto left = history_.secondsToEmpty(mwh)) tip += L" · restam " + duration(*left);
-        else if (const auto full = history_.secondsToFull(mwh, snapshot_.info.fullMwh)) tip += L" · cheia em " + duration(*full);
+        if (const auto left = history_.secondsToEmpty(mwh)) tip += L" · " + phrase(tr().tipLeft, duration(*left));
+        else if (const auto full = history_.secondsToFull(mwh, snapshot_.info.fullMwh)) tip += L" · " + phrase(tr().tipFull, duration(*full));
     }
     tray_.update(e.series ? std::format("{:.2f}", cell) : "-.--", level, color, tip);
 }
@@ -251,31 +252,31 @@ void App::menu(POINT at) {
     const HMENU root = CreatePopupMenu();
     const HMENU series = CreatePopupMenu();
     const int automatic = inference_.estimate().series;
-    AppendMenuW(series, MF_STRING, kCmdSeries, automatic ? std::format(L"Automático ({}S)", automatic).c_str() : L"Automático");
+    AppendMenuW(series, MF_STRING, kCmdSeries, automatic ? phrase(tr().automaticCells, automatic).c_str() : tr().automatic);
     AppendMenuW(series, MF_SEPARATOR, 0, nullptr);
     for (int n = 1; n <= kMaxSeries; ++n) AppendMenuW(series, MF_STRING, kCmdSeries + n, std::format(L"{}S", n).c_str());
     CheckMenuRadioItem(series, kCmdSeries, kCmdSeries + kMaxSeries, kCmdSeries + seriesOverride_, MF_BYCOMMAND);
 
     const HMENU themes = CreatePopupMenu();
-    AppendMenuW(themes, MF_STRING, kCmdTheme, L"Igual ao do Windows");
-    AppendMenuW(themes, MF_STRING, kCmdTheme + 1, L"Claro");
-    AppendMenuW(themes, MF_STRING, kCmdTheme + 2, L"Escuro");
-    AppendMenuW(themes, MF_STRING, kCmdTheme + 3, L"Terminal");
+    AppendMenuW(themes, MF_STRING, kCmdTheme, tr().themeSystem);
+    AppendMenuW(themes, MF_STRING, kCmdTheme + 1, tr().themeLight);
+    AppendMenuW(themes, MF_STRING, kCmdTheme + 2, tr().themeDark);
+    AppendMenuW(themes, MF_STRING, kCmdTheme + 3, tr().themeTerminal);
     CheckMenuRadioItem(themes, kCmdTheme, kCmdTheme + 3, kCmdTheme + static_cast<UINT>(themeChoice_), MF_BYCOMMAND);
 
-    AppendMenuW(root, MF_STRING, kCmdOpen, L"Abrir painel");
+    AppendMenuW(root, MF_STRING, kCmdOpen, tr().openPanel);
     SetMenuDefaultItem(root, kCmdOpen, FALSE);
-    AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(series), L"Células em série");
-    AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(themes), L"Tema");
-    AppendMenuW(root, MF_STRING, kCmdReport, L"Relatório completo do Windows");
+    AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(series), tr().cellsInSeries);
+    AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(themes), tr().theme);
+    AppendMenuW(root, MF_STRING, kCmdReport, tr().report);
     AppendMenuW(root, MF_SEPARATOR, 0, nullptr);
     const auto starts = startup::state();
     AppendMenuW(root, MF_STRING | (starts == startup::State::On ? MF_CHECKED : 0), kCmdStartup,
-                starts == startup::State::Blocked ? L"Iniciar com o Windows (desativado nas Configurações)…" : L"Iniciar com o Windows");
-    AppendMenuW(root, MF_STRING, kCmdTaskbar, L"Fixar o ícone na barra de tarefas…");
+                starts == startup::State::Blocked ? tr().startBlocked : tr().startWithWindows);
+    AppendMenuW(root, MF_STRING, kCmdTaskbar, tr().pinIcon);
     AppendMenuW(root, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(root, MF_STRING, kCmdPrivacy, L"Política de privacidade");
-    AppendMenuW(root, MF_STRING, kCmdExit, L"Sair");
+    AppendMenuW(root, MF_STRING, kCmdPrivacy, tr().privacy);
+    AppendMenuW(root, MF_STRING, kCmdExit, tr().exit);
 
     // Sem isto o menu não fecha ao clicar fora dele.
     SetForegroundWindow(hwnd_);
@@ -421,9 +422,18 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     return app ? app->handle(msg, wp, lp) : DefWindowProcW(hwnd, msg, wp, lp);
 }
 
+// Português para quem usa o Windows em português; inglês para os demais. O separador decimal
+// segue a região configurada, que pode não ser a do idioma.
+void followWindowsLanguage() {
+    wchar_t separator[4]{};
+    GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_SDECIMAL, separator, static_cast<int>(std::size(separator)));
+    setLanguage(PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_PORTUGUESE, separator[0] ? separator[0] : L'.');
+}
+
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
+    followWindowsLanguage();
     const bool openPanel = !startup::launchedByWindows(commandLine);
     CreateMutexW(nullptr, FALSE, L"Local\\battinfo.instance");
     // Acesso negado também é "já existe": a primeira instância foi aberta como administrador.
@@ -446,7 +456,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
     wc.lpszClassName = kClassName;
     RegisterClassExW(&wc);
 
-    const HWND hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kClassName, L"battinfo", WS_POPUP, 0, 0, 0, 0,
+    const HWND hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kClassName, kAppName, WS_POPUP, 0, 0, 0, 0,
                                       nullptr, nullptr, instance, nullptr);
     if (!hwnd) return 1;
     const DWM_WINDOW_CORNER_PREFERENCE corner = DWMWCP_ROUND;

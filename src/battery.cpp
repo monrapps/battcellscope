@@ -6,8 +6,10 @@
 #include <winioctl.h>
 
 #include <cstring>
-#include <format>
+#include <iterator>
 #include <vector>
+
+#include "text.h"
 
 namespace {
 
@@ -38,7 +40,7 @@ std::wstring chemistryName(const UCHAR (&raw)[4]) {
     if (_stricmp(code.c_str(), "LiP") == 0) return L"Li-Po";
     if (_stricmp(code.c_str(), "NiMH") == 0) return L"NiMH";
     if (_stricmp(code.c_str(), "NiCd") == 0) return L"NiCd";
-    if (_stricmp(code.c_str(), "PbAc") == 0) return L"Chumbo-ácido";
+    if (_stricmp(code.c_str(), "PbAc") == 0) return tr().leadAcid;
     return {code.begin(), code.end()};
 }
 
@@ -111,8 +113,15 @@ BatteryInfo BatteryDevice::readInfo() const {
     out.serial = queryString(handle_, tag_, BatterySerialNumber);
 
     BATTERY_MANUFACTURE_DATE date{};
-    if (query(handle_, tag_, BatteryManufactureDate, &date, sizeof date) && date.Year)
-        out.manufactureDate = std::format(L"{:02}/{:02}/{}", date.Day, date.Month, date.Year);
+    if (query(handle_, tag_, BatteryManufactureDate, &date, sizeof date) && date.Year) {
+        SYSTEMTIME st{};
+        st.wYear = date.Year;
+        st.wMonth = date.Month;
+        st.wDay = date.Day;
+        wchar_t text[64]{};
+        GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, &st, nullptr, text, static_cast<int>(std::size(text)), nullptr);
+        out.manufactureDate = text;
+    }
 
     ULONG deciKelvin = 0;
     if (query(handle_, tag_, BatteryTemperature, &deciKelvin, sizeof deciKelvin) && deciKelvin)

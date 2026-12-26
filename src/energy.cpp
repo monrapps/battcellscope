@@ -16,6 +16,8 @@
 #include <string_view>
 #include <unordered_map>
 
+#include "text.h"
+
 namespace {
 
 // Abrir os contadores de GPU custa ~0,5 s de CPU e vários MB; só compensa quando a GPU gasta.
@@ -58,8 +60,8 @@ std::wstring integratedGpuInstance() {
 std::wstring displayName(const UNICODE_STRING& raw) {
     std::wstring name(raw.Buffer ? raw.Buffer : L"", raw.Length / sizeof(wchar_t));
     if (name.size() > 4 && _wcsicmp(name.c_str() + name.size() - 4, L".exe") == 0) name.resize(name.size() - 4);
-    if (name == L"System") return L"núcleo do Windows";
-    if (_wcsicmp(name.c_str(), L"svchost") == 0) return L"serviços do Windows";
+    if (name == L"System") return tr().kernel;
+    if (_wcsicmp(name.c_str(), L"svchost") == 0) return tr().services;
     return name;
 }
 

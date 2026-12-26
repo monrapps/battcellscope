@@ -8,7 +8,7 @@
 
 struct BatteryInfo {
     std::wstring id, name, manufacturer, serial, chemistry;
-    std::wstring manufactureDate;               // dd/mm/aaaa
+    std::wstring manufactureDate;               // no formato da região do usuário
     std::optional<double> temperatureC;
     bool relativeUnits = false;                 // capacidade sem unidade física: só a razão vale
     uint32_t designMwh = 0, fullMwh = 0;        // 0 = não informado

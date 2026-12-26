@@ -7,6 +7,7 @@
 #include <initializer_list>
 
 #include "segments.h"
+#include "text.h"
 #include "theme.h"
 
 using Microsoft::WRL::ComPtr;
@@ -17,7 +18,6 @@ constexpr float kMargin = 20;
 constexpr float kColumnGap = 20;
 constexpr float kColumn = (Panel::kWidth - 2 * kMargin - kColumnGap) / 2;
 constexpr float kRowHeight = 20;
-constexpr wchar_t kUnknown[] = L"n/d";
 
 const wchar_t* firstInstalled(IDWriteFactory* dwrite, std::initializer_list<const wchar_t*> families, const wchar_t* fallback) {
     ComPtr<IDWriteFontCollection> fonts;
@@ -41,13 +41,18 @@ std::wstring clockIn(uint64_t seconds) {
     const time_t when = time(nullptr) + static_cast<time_t>(seconds);
     tm local{};
     localtime_s(&local, &when);
-    return std::format(L"{:02}:{:02}", local.tm_hour, local.tm_min);
+    SYSTEMTIME st{};
+    st.wHour = static_cast<WORD>(local.tm_hour);
+    st.wMinute = static_cast<WORD>(local.tm_min);
+    wchar_t out[32]{};
+    GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &st, nullptr, out, static_cast<int>(std::size(out)));
+    return out;
 }
 
-std::wstring orUnknown(const std::wstring& s) { return s.empty() ? kUnknown : s; }
+std::wstring orUnknown(const std::wstring& s) { return s.empty() ? tr().unknown : s; }
 
 std::wstring energy(uint32_t mwh, const PanelData& d) {
-    if (d.snapshot.info.relativeUnits || !mwh) return kUnknown;
+    if (d.snapshot.info.relativeUnits || !mwh) return tr().unknown;
     std::wstring s = num(mwh / 1000.0, 1) + L" Wh";
     if (d.cells.nominalMv) s += std::format(L" · {} mAh", std::llround(mwh * 1000.0 / *d.cells.nominalMv));
     return s;
@@ -64,17 +69,17 @@ std::optional<double> cellVolts(const PanelData& d) {
 }
 
 const wchar_t* stateName(const BatteryStatus& s) {
-    if (s.charging) return L"Carregando";
-    if (s.acOnline) return L"Na tomada, sem carregar";
-    return L"Descarregando";
+    if (s.charging) return tr().charging;
+    if (s.acOnline) return tr().pluggedIdle;
+    return tr().discharging;
 }
 
 const wchar_t* confidenceName(Confidence c) {
     switch (c) {
-        case Confidence::High: return L"alta";
-        case Confidence::Medium: return L"média";
-        case Confidence::Low: return L"baixa";
-        default: return L"nenhuma";
+        case Confidence::High: return tr().high;
+        case Confidence::Medium: return tr().medium;
+        case Confidence::Low: return tr().low;
+        default: return tr().none;
     }
 }
 
@@ -277,10 +282,10 @@ void Panel::draw(const PanelData& d) {
     drawHeader(d);
     if (!d.snapshot.present) {
         const bool searched = d.snapshot.tickMs != 0;
-        text(searched ? L"Nenhuma bateria encontrada neste computador." : L"Lendo a bateria…", body_.Get(),
+        text(searched ? tr().noBattery : tr().reading, body_.Get(),
              {kMargin, 68, kWidth - kMargin, 88}, theme_->text);
         if (searched)
-            text(L"O battinfo precisa de um notebook ou tablet com bateria.", body_.Get(), {kMargin, 90, kWidth - kMargin, 110}, theme_->muted);
+            text(phrase(tr().needsBattery, kAppName), body_.Get(), {kMargin, 90, kWidth - kMargin, 110}, theme_->muted);
         return;
     }
     drawHero(d);
@@ -296,17 +301,17 @@ void Panel::draw(const PanelData& d) {
     std::vector<Row> flow;
     if (st.rateMw && !info.relativeUnits) {
         const double watts = *st.rateMw / 1000.0;
-        flow.push_back({L"Potência", num(watts, 1) + L" W", flowColor});
+        flow.push_back({tr().power, num(watts, 1) + L" W", flowColor});
         const auto average = h.averageMw();
-        flow.push_back({L"Média de 3 min", average ? num(*average / 1000, 1) + L" W" : kUnknown, flowColor});
-        flow.push_back({L"Corrente", volts > 0 ? num(watts / volts, 2) + L" A" : kUnknown, flowColor});
+        flow.push_back({tr().average, average ? num(*average / 1000, 1) + L" W" : tr().unknown, flowColor});
+        flow.push_back({tr().current, volts > 0 ? num(watts / volts, 2) + L" A" : tr().unknown, flowColor});
         // O driver converte a potência pela tensão medida e a capacidade pela nominal: com as
         // duas conhecidas, a taxa certa é corrente sobre capacidade em Ah.
         double rate = info.fullMwh ? std::abs(watts) * 1000 / info.fullMwh : 0;
         if (d.cells.nominalMv && volts > 0) rate *= *d.cells.nominalMv / 1000.0 / volts;
-        flow.push_back({L"Taxa", info.fullMwh ? num(rate, 2) + L" C" : kUnknown, theme_->text});
+        flow.push_back({tr().rate, info.fullMwh ? num(rate, 2) + L" C" : tr().unknown, theme_->text});
     } else {
-        for (const wchar_t* label : {L"Potência", L"Média de 3 min", L"Corrente", L"Taxa"}) flow.push_back({label, kUnknown, theme_->muted});
+        for (const wchar_t* label : {tr().power, tr().average, tr().current, tr().rate}) flow.push_back({label, tr().unknown, theme_->muted});
     }
 
     const uint32_t capacity = st.capacityMwh.value_or(0);
@@ -315,60 +320,60 @@ void Panel::draw(const PanelData& d) {
     // Sem ter visto a troca de fonte, o tempo desde a abertura é só um piso.
     const uint64_t sourceSeconds = h.sourceMs() / 1000;
     const std::wstring since = h.sourceStartKnown() ? duration(sourceSeconds)
-                               : sourceSeconds < 60 ? L"≥ 0 min" : L"≥ " + duration(sourceSeconds);
+                               : sourceSeconds < 60 ? L"≥ " + phrase(tr().minutes, 0) : L"≥ " + duration(sourceSeconds);
     std::vector<Row> time;
     if (st.charging) {
         std::optional<uint64_t> now;
         if (st.rateMw && *st.rateMw > 0 && capacity && info.fullMwh > capacity)
             now = (info.fullMwh - capacity) * 3600ull / static_cast<uint64_t>(*st.rateMw);
-        time = {{L"Até a carga cheia", toFull ? duration(*toFull) : kUnknown, theme_->charging},
-                {L"No ritmo atual", now ? duration(*now) : kUnknown, theme_->text},
-                {L"Cheia às", toFull ? clockIn(*toFull) : kUnknown, theme_->text},
-                {L"Na tomada há", since, theme_->text}};
+        time = {{tr().untilFull, toFull ? duration(*toFull) : tr().unknown, theme_->charging},
+                {tr().atCurrentRate, now ? duration(*now) : tr().unknown, theme_->text},
+                {tr().fullAt, toFull ? clockIn(*toFull) : tr().unknown, theme_->text},
+                {tr().pluggedFor, since, theme_->text}};
     } else if (st.acOnline) {
-        time = {{L"Na tomada há", since, theme_->text}};
+        time = {{tr().pluggedFor, since, theme_->text}};
     } else {
         std::optional<uint64_t> now;
         if (st.rateMw && *st.rateMw < 0 && capacity) now = capacity * 3600ull / static_cast<uint64_t>(-static_cast<int64_t>(*st.rateMw));
-        time = {{L"Autonomia", toEmpty ? duration(*toEmpty) : kUnknown, theme_->strong},
-                {L"No ritmo atual", now ? duration(*now) : kUnknown, theme_->text},
-                {L"Acaba às", toEmpty ? clockIn(*toEmpty) : kUnknown, theme_->text},
-                {L"Na bateria há", since, theme_->text}};
+        time = {{tr().timeLeft, toEmpty ? duration(*toEmpty) : tr().unknown, theme_->strong},
+                {tr().atCurrentRate, now ? duration(*now) : tr().unknown, theme_->text},
+                {tr().emptyAt, toEmpty ? clockIn(*toEmpty) : tr().unknown, theme_->text},
+                {tr().onBatteryFor, since, theme_->text}};
     }
 
-    std::wstring health = kUnknown;
+    std::wstring health = tr().unknown;
     if (info.designMwh && info.fullMwh) health = num(100.0 * info.fullMwh / info.designMwh, 1) + L" %";
     const auto& nominal = d.cells.nominalMv;
     const std::vector<Row> capacityRows = {
-        {L"Restante", energy(capacity, d), theme_->text},
-        {L"Cheia", energy(info.fullMwh, d), theme_->text},
-        {L"Projeto", energy(info.designMwh, d), theme_->text},
-        {L"Saúde", health, theme_->strong},
-        {L"Ciclos", info.cycles ? std::to_wstring(*info.cycles) : kUnknown, theme_->strong},
-        {L"Nominal do pack", nominal ? num(*nominal / 1000.0, 2) + L" V" : kUnknown, theme_->text},
-        {L"Nominal da célula", nominal && d.cells.series ? num(*nominal / 1000.0 / d.cells.series, 2) + L" V" : kUnknown, theme_->text}};
+        {tr().remaining, energy(capacity, d), theme_->text},
+        {tr().full, energy(info.fullMwh, d), theme_->text},
+        {tr().design, energy(info.designMwh, d), theme_->text},
+        {tr().health, health, theme_->strong},
+        {tr().cycles, info.cycles ? std::to_wstring(*info.cycles) : tr().unknown, theme_->strong},
+        {tr().packNominal, nominal ? num(*nominal / 1000.0, 2) + L" V" : tr().unknown, theme_->text},
+        {tr().cellNominal, nominal && d.cells.series ? num(*nominal / 1000.0 / d.cells.series, 2) + L" V" : tr().unknown, theme_->text}};
     const std::vector<Row> identity = {
-        {L"Modelo", orUnknown(info.name), theme_->text},
-        {L"Fabricante", orUnknown(info.manufacturer), theme_->text},
-        {L"Química", orUnknown(info.chemistry), theme_->text},
-        {L"Série", orUnknown(info.serial), theme_->text},
-        {L"Fabricação", orUnknown(info.manufactureDate), theme_->text},
-        {L"Temperatura", info.temperatureC ? num(*info.temperatureC, 1) + L" °C" : kUnknown, theme_->text},
-        {L"Alerta em", energy(info.alertMwh, d), theme_->text}};
+        {tr().model, orUnknown(info.name), theme_->text},
+        {tr().manufacturer, orUnknown(info.manufacturer), theme_->text},
+        {tr().chemistry, orUnknown(info.chemistry), theme_->text},
+        {tr().serial, orUnknown(info.serial), theme_->text},
+        {tr().madeOn, orUnknown(info.manufactureDate), theme_->text},
+        {tr().temperature, info.temperatureC ? num(*info.temperatureC, 1) + L" °C" : tr().unknown, theme_->text},
+        {tr().alertAt, energy(info.alertMwh, d), theme_->text}};
 
     const float right = kMargin + kColumn + kColumnGap;
-    drawSection(L"Fluxo", flow, kMargin, 334);
-    drawSection(L"Tempo", time, right, 334);
+    drawSection(tr().flow, flow, kMargin, 334);
+    drawSection(tr().time, time, right, 334);
     drawConsumption(d, 448);
-    drawSection(L"Capacidade", capacityRows, kMargin, 624);
-    drawSection(L"Bateria", identity, right, 624);
+    drawSection(tr().capacity, capacityRows, kMargin, 624);
+    drawSection(tr().battery, identity, right, 624);
 
-    text(L"n/d: o firmware não informa · botão direito no ícone: opções", small_.Get(),
+    text(tr().footer, small_.Get(),
          {kMargin, kHeight - 28, kWidth - kMargin, kHeight - 10}, theme_->muted);
 }
 
 void Panel::drawHeader(const PanelData& d) {
-    const float end = heading(L"battinfo", title_.Get(), kMargin, 16, theme_->strong);
+    const float end = heading(kAppName, title_.Get(), kMargin, 16, theme_->strong);
     if (theme_->terminal && blink_) fill({end + 1, 33, end + 11, 35}, theme_->strong);
     if (!d.snapshot.present) return;
     const auto& st = d.snapshot.status;
@@ -402,24 +407,24 @@ void Panel::drawHero(const PanelData& d) {
     }
     const float baseline = y + digitH;
     text(L"V", unit_.Get(), {unitX, baseline - (theme_->terminal ? 27.0f : 33.0f), unitX + 24, baseline + 6}, color);
-    text(L"por célula", small_.Get(), {unitX + 20, baseline - (theme_->terminal ? 14.0f : 18.5f), unitX + 100, baseline + 3}, theme_->muted);
+    text(tr().perCell, small_.Get(), {unitX + 20, baseline - (theme_->terminal ? 14.0f : 18.5f), unitX + 100, baseline + 3}, theme_->muted);
 
     const auto& mv = d.snapshot.status.voltageMv;
     const auto row = [&](float top, const std::wstring& label, const std::wstring& value, uint32_t rgb) {
         text(label, small_.Get(), {left, top, right, top + 16}, theme_->muted);
         text(value, small_.Get(), {left, top, right, top + 16}, rgb, DWRITE_TEXT_ALIGNMENT_TRAILING);
     };
-    row(y, L"Pack", mv ? num(*mv / 1000.0, 3) + L" V" : kUnknown, theme_->strong);
-    row(y + 20, L"Células", d.cells.series ? std::format(L"{} em série", d.cells.series) : kUnknown, theme_->strong);
-    row(y + 40, d.manualSeries ? L"Definido" : L"Confiança",
-        d.manualSeries ? L"manualmente" : confidenceName(d.cells.confidence),
+    row(y, tr().pack, mv ? num(*mv / 1000.0, 3) + L" V" : tr().unknown, theme_->strong);
+    row(y + 20, tr().cells, d.cells.series ? phrase(tr().inSeries, d.cells.series) : tr().unknown, theme_->strong);
+    row(y + 40, d.manualSeries ? tr().setTo : tr().confidence,
+        d.manualSeries ? tr().manually : confidenceName(d.cells.confidence),
         !d.manualSeries && d.cells.confidence < Confidence::Medium ? theme_->warning : theme_->text);
 }
 
 void Panel::drawCharge(const PanelData& d, float y) {
     const auto level = chargeLevel(d.snapshot);
-    heading(L"Carga", section_.Get(), kMargin, y, theme_->section);
-    text(level ? num(*level * 100, 1) + L" %" : kUnknown, body_.Get(), {kMargin, y - 1 - captionLift() / 2, kWidth - kMargin, y + 16},
+    heading(tr().charge, section_.Get(), kMargin, y, theme_->section);
+    text(level ? num(*level * 100, 1) + L" %" : tr().unknown, body_.Get(), {kMargin, y - 1 - captionLift() / 2, kWidth - kMargin, y + 16},
          theme_->strong, DWRITE_TEXT_ALIGNMENT_TRAILING);
     const D2D1_RECT_F track{kMargin, y + 20, kWidth - kMargin, y + 30};
     bar(track, theme_->track);
@@ -433,8 +438,8 @@ void Panel::drawChart(const PanelData& d, float y) {
     const auto& samples = d.history.samples();
     if (samples.empty()) return;
     const float div = 1000.0f * std::max(1, d.cells.series);
-    heading(d.cells.series ? L"Tensão por célula" : L"Tensão do pack", section_.Get(), kMargin, y, theme_->section);
-    text(std::format(L"mín {} · máx {} V", num(d.history.minPackMv() / div, 3), num(d.history.maxPackMv() / div, 3)),
+    heading(d.cells.series ? tr().cellVoltage : tr().packVoltage, section_.Get(), kMargin, y, theme_->section);
+    text(phrase(tr().minMax, num(d.history.minPackMv() / div, 3), num(d.history.maxPackMv() / div, 3)),
          small_.Get(), {200, y - captionLift(), kWidth - kMargin, y + 16}, theme_->muted, DWRITE_TEXT_ALIGNMENT_TRAILING);
 
     const D2D1_RECT_F plot{kMargin + 40, y + 26, kWidth - kMargin, y + 116};
@@ -458,8 +463,8 @@ void Panel::drawChart(const PanelData& d, float y) {
         line(plot.left, gy, plot.right, gy, theme_->border);
         text(num(v, step < 0.01f ? 3 : 2), small_.Get(), {kMargin, gy - 7 - captionLift() / 2, plot.left - 6, gy + 8}, theme_->muted);
     }
-    text(L"há " + duration(span / 1000), small_.Get(), {plot.left, plot.bottom + 3, plot.right, plot.bottom + 19}, theme_->muted);
-    text(L"agora", small_.Get(), {plot.left, plot.bottom + 3, plot.right, plot.bottom + 19}, theme_->muted,
+    text(phrase(tr().ago, duration(span / 1000)), small_.Get(), {plot.left, plot.bottom + 3, plot.right, plot.bottom + 19}, theme_->muted);
+    text(tr().now, small_.Get(), {plot.left, plot.bottom + 3, plot.right, plot.bottom + 19}, theme_->muted,
          DWRITE_TEXT_ALIGNMENT_TRAILING);
 
     ComPtr<ID2D1Factory> factory;
@@ -499,7 +504,7 @@ void Panel::drawChart(const PanelData& d, float y) {
     if (hovering) {
         std::wstring tip = num(marked->packMv / div, 3) + L" V";
         if (marked->rateMw && !d.snapshot.info.relativeUnits) tip += L" · " + num(*marked->rateMw / 1000.0, 1) + L" W";
-        tip += L" · há " + duration((end - marked->tickMs) / 1000);
+        tip += L" · " + phrase(tr().ago, duration((end - marked->tickMs) / 1000));
         const float width = textWidth(tip, small_.Get()) + 16;
         const float left = std::clamp(dot.x - width / 2, plot.left, plot.right - width);
         const float top = dot.y - plot.top > 34 ? dot.y - 32 : dot.y + 12;
@@ -515,21 +520,21 @@ void Panel::drawChart(const PanelData& d, float y) {
 
 void Panel::drawConsumption(const PanelData& d, float y) {
     constexpr float right = kWidth - kMargin, wattsRight = right - 96;
-    heading(L"Consumo por programa", section_.Get(), kMargin, y, theme_->section);
+    heading(tr().consumption, section_.Get(), kMargin, y, theme_->section);
     line(kMargin, y + 19, right, y + 19, theme_->border);
     if (!d.consumption || !d.consumption->ready()) {
-        text(d.consumption ? L"Medindo…" : L"n/d: este processador não informa quanto consome.", body_.Get(),
+        text(d.consumption ? tr().measuring : tr().noMeter, body_.Get(),
              {kMargin, y + 26, right, y + 46}, theme_->muted);
         return;
     }
-    text(L"último minuto", small_.Get(), {wattsRight - 100, y + 2 - 1.5f * captionLift(), wattsRight, y + 18}, theme_->muted, DWRITE_TEXT_ALIGNMENT_TRAILING);
-    text(d.snapshot.status.acOnline ? L"na tomada" : L"na bateria", small_.Get(), {wattsRight, y + 2 - 1.5f * captionLift(), right, y + 18},
+    text(tr().lastMinute, small_.Get(), {wattsRight - 100, y + 2 - 1.5f * captionLift(), wattsRight, y + 18}, theme_->muted, DWRITE_TEXT_ALIGNMENT_TRAILING);
+    text(d.snapshot.status.acOnline ? tr().pluggedIn : tr().onBattery, small_.Get(), {wattsRight, y + 2 - 1.5f * captionLift(), right, y + 18},
          theme_->muted, DWRITE_TEXT_ALIGNMENT_TRAILING);
 
     struct Part { const wchar_t* label; double mw; uint32_t color; };
     const PowerBreakdown b = d.consumption->breakdown();
-    std::vector<Part> parts = {{L"programas", b.programsMw, theme_->programs}, {L"chip e memória", b.chipMw, theme_->chip}};
-    if (b.otherMw) parts.push_back({L"tela e outros", *b.otherMw, theme_->other});
+    std::vector<Part> parts = {{tr().programs, b.programsMw, theme_->programs}, {tr().chip, b.chipMw, theme_->chip}};
+    if (b.otherMw) parts.push_back({tr().other, *b.otherMw, theme_->other});
     double total = 0;
     for (const Part& p : parts) total += p.mw;
 
@@ -550,7 +555,7 @@ void Panel::drawConsumption(const PanelData& d, float y) {
     for (const AppConsumption& app : apps) {
         if (apps.front().mw > 0)
             bar({kMargin, y - 1, kMargin + (right - kMargin) * static_cast<float>(app.mw / apps.front().mw), y + kRowHeight - 3}, theme_->accent, theme_->terminal ? 0.08f : 0.13f);
-        text(app.name, body_.Get(), {kMargin + 4, y, wattsRight - 64, y + kRowHeight}, theme_->text);
+        text(app.name.empty() ? tr().ended : app.name, body_.Get(), {kMargin + 4, y, wattsRight - 64, y + kRowHeight}, theme_->text);
         text(num(app.mw / 1000, 2) + L" W", body_.Get(), {wattsRight - 64, y, wattsRight, y + kRowHeight}, theme_->strong,
              DWRITE_TEXT_ALIGNMENT_TRAILING);
         text(app.mwh < 1000 ? num(app.mwh, app.mwh < 10 ? 1 : 0) + L" mWh" : num(app.mwh / 1000, 2) + L" Wh", body_.Get(),
@@ -568,7 +573,7 @@ void Panel::drawSection(const wchar_t* title, const std::vector<Row>& rows, floa
         // O valor começa depois do rótulo e é cortado com reticências se não couber.
         const float left = x + textWidth(row.label, body_.Get()) + 4;
         text(row.value, body_.Get(), {left, y, x + kColumn, y + kRowHeight},
-             row.value == kUnknown ? theme_->muted : row.color, DWRITE_TEXT_ALIGNMENT_TRAILING);
+             row.value == tr().unknown ? theme_->muted : row.color, DWRITE_TEXT_ALIGNMENT_TRAILING);
         y += kRowHeight;
     }
 }

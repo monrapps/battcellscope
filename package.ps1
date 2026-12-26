@@ -30,7 +30,7 @@ Get-AppxPackage $identity.name | Where-Object InstallLocation -eq $layout | Remo
 if (Test-Path $layout) { Remove-Item $layout -Recurse -Force }
 New-Item -ItemType Directory -Force $layout, "$PSScriptRoot\dist" | Out-Null
 Copy-Item $exe $layout
-Copy-Item "$PSScriptRoot\packaging\Assets" $layout -Recurse
+Copy-Item "$PSScriptRoot\packaging\Assets", "$PSScriptRoot\packaging\Strings" $layout -Recurse
 
 function Protect-Xml([string]$text) { [Security.SecurityElement]::Escape($text) }
 $manifest = [IO.File]::ReadAllText("$PSScriptRoot\packaging\AppxManifest.xml")
@@ -38,10 +38,10 @@ $manifest = $manifest.Replace('@PUBLISHER_DISPLAY_NAME@', (Protect-Xml $identity
 $manifest = $manifest.Replace('@NAME@', (Protect-Xml $identity.name)).Replace('@PUBLISHER@', (Protect-Xml $identity.publisher)).Replace('@VERSION@', $version)
 [IO.File]::WriteAllText("$layout\AppxManifest.xml", $manifest)
 
-# Índice das variantes de imagem (escala, tamanho e fundo). O bloco <packaging> dividiria as
+# Índice dos textos por idioma e das variantes de imagem (escala, tamanho e fundo). O bloco <packaging> dividiria as
 # escalas em arquivos separados, que só servem a pacotes divididos.
 $config = "$PSScriptRoot\build\priconfig.xml"
-& "$tools\makepri.exe" createconfig /cf $config /dq lang-pt-BR /pv 10.0.0 /o | Out-Null
+& "$tools\makepri.exe" createconfig /cf $config /dq lang-en-US /pv 10.0.0 /o | Out-Null
 if ($LASTEXITCODE) { throw 'makepri createconfig falhou.' }
 $xml = [xml](Get-Content $config -Raw)
 $packaging = $xml.SelectSingleNode('//packaging')
@@ -49,6 +49,7 @@ if ($packaging) { [void]$packaging.ParentNode.RemoveChild($packaging) }
 $xml.Save($config)
 & "$tools\makepri.exe" new /pr $layout /cf $config /mn "$layout\AppxManifest.xml" /of "$layout\resources.pri" /o | Out-Null
 if ($LASTEXITCODE) { throw 'makepri new falhou.' }
+Remove-Item "$layout\Strings" -Recurse  # os textos já estão no resources.pri
 
 $base = "$PSScriptRoot\dist\battinfo-$version-x64"
 & "$tools\makeappx.exe" pack /o /h SHA256 /d $layout /p "$base.msix" | Out-Null
@@ -58,7 +59,7 @@ if ($LASTEXITCODE) { throw 'makeappx falhou.' }
 $portable = "$PSScriptRoot\build\portable"
 if (Test-Path $portable) { Remove-Item $portable -Recurse -Force }
 New-Item -ItemType Directory $portable | Out-Null
-Copy-Item $exe, "$PSScriptRoot\README.md", "$PSScriptRoot\PRIVACY.md" $portable
+Copy-Item $exe, "$PSScriptRoot\README.md", "$PSScriptRoot\PRIVACY.md", "$PSScriptRoot\LICENSE" $portable
 Compress-Archive "$portable\*" "$base-portatil.zip" -Force
 $hashes = Get-ChildItem "$base.msix", "$base-portatil.zip" | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_).Hash.ToLower(), $_.Name }
 [IO.File]::WriteAllLines("$PSScriptRoot\dist\SHA256SUMS.txt", [string[]]$hashes)

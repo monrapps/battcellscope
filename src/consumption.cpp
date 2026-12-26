@@ -8,7 +8,6 @@
 namespace {
 
 constexpr double kAverageTauMs = 60 * 1000;
-constexpr wchar_t kEnded[] = L"já encerrados e interrupções";
 
 }  // namespace
 
@@ -63,7 +62,7 @@ void Consumption::add(EnergyReading r) {
     const double busy = static_cast<double>(r.capacityCycles - last_.capacityCycles) -
                         static_cast<double>(r.idleCycles - last_.idleCycles);
     if (busy > cycles) {
-        used[kEnded].first += busy - cycles;
+        used[{}].first += busy - cycles;
         cycles = busy;
     }
 

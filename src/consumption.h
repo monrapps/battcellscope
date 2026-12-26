@@ -27,7 +27,7 @@ struct EnergyReading {
 };
 
 struct AppConsumption {
-    std::wstring name;
+    std::wstring name;  // vazio: processos que já saíram e interrupções
     double mw = 0;   // média recente
     double mwh = 0;  // total desde a última troca entre tomada e bateria
 };

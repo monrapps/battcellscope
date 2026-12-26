@@ -12,7 +12,7 @@ add_compile_definitions(UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WIN
 add_compile_options(/utf-8 /W4 /permissive- /EHsc)
 
 # Lógica pura, sem janela nem driver: é o que os testes cobrem.
-add_library(battcore STATIC src/cells.cpp src/consumption.cpp src/history.cpp src/segments.cpp)
+add_library(battcore STATIC src/cells.cpp src/consumption.cpp src/history.cpp src/segments.cpp src/text.cpp)
 target_include_directories(battcore PUBLIC src)
 
 add_executable(battinfo WIN32
