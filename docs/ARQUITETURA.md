@@ -22,7 +22,9 @@ bateria e processador ──IOCTL──> Monitor (thread) ──PostMessage─�
 | `src/segments.*` | Dígitos de sete segmentos e desenho do ícone |
 | `src/tray.*` | Área de notificação |
 | `src/panel.*` | Desenho do painel |
-| `src/settings.*` | Registro do Windows |
+| `src/theme.h` | Cores dos temas e do ícone, e formato dos números |
+| `src/settings.*` | Preferências no Registro do Windows |
+| `src/startup.*` | Início com o Windows, dentro e fora do pacote da loja |
 | `src/main.cpp` | Janela, mensagens, menu e ligação entre as partes |
 
 `cells`, `history`, `consumption` e `segments` não dependem do Windows. São eles que `tests/tests.cpp` cobre.
@@ -75,6 +77,25 @@ Quando o firmware usa mAh, o driver converte a corrente em potência pela tensã
 ### Dígitos de sete segmentos
 
 Numa bandeja a 100 % de escala, o ícone tem 16 × 16 pixels. Fontes comuns borram nesse tamanho. Os segmentos são retângulos alinhados aos pixels, legíveis de 16 px para cima, e o painel usa os mesmos dígitos.
+
+### Temas
+
+Um `Theme` reúne as cores e diz se a aparência é de terminal. O painel é o mesmo em todos; só no terminal entram os dígitos de sete segmentos, a letra monoespaçada, o brilho e o cursor. Nos outros a cor marca estado e medida: azul no uso normal, verde carregando, âmbar e vermelho nos alertas.
+
+O ícone segue a barra de tarefas, que tem o próprio modo claro ou escuro, separado do modo dos aplicativos.
+
+`Panel::render` desenha em qualquer destino do Direct2D. A ferramenta `battinfo_shots` usa isso para gerar imagens de todos os temas e estados com dados de demonstração.
+
+### Um executável, duas formas de distribuir
+
+O mesmo `battinfo.exe` vai no pacote da Microsoft Store e no zip portátil. Ele descobre em qual está com `GetCurrentPackageFullName`, e só o início automático muda:
+
+- **No pacote**, usa a `StartupTask` declarada no manifesto. A chave `Run` do Registro ficaria isolada dentro do pacote. Se o usuário desativar a tarefa nas Configurações, só ele pode reativá-la, e o menu abre a página certa.
+- **Fora dele**, usa a chave `Run`, com o argumento `--bandeja`.
+
+Ao ser aberto pelo usuário, o app mostra o painel. Aberto pelo Windows, fica só no ícone.
+
+Quando a loja atualiza o app, o Windows o fecha. `RegisterApplicationRestart` faz com que ele volte.
 
 ## Janela
 
