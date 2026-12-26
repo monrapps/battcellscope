@@ -43,7 +43,7 @@ Tray::Tray(HWND owner, UINT callbackMessage) {
 }
 
 Tray::~Tray() {
-    if (added_) Shell_NotifyIconW(NIM_DELETE, &data_);
+    Shell_NotifyIconW(NIM_DELETE, &data_);
     if (data_.hIcon) DestroyIcon(data_.hIcon);
 }
 
@@ -69,14 +69,16 @@ void Tray::update(const std::string& text, double level, uint32_t rgb, const std
 
 void Tray::recreate() {
     added_ = false;
-    push();
+    if (data_.hIcon) push();
 }
 
 void Tray::push() {
-    if (added_ && Shell_NotifyIconW(NIM_MODIFY, &data_)) return;
-    // No logon o Explorer pode ainda não estar pronto; a próxima leitura tenta de novo.
-    added_ = Shell_NotifyIconW(NIM_ADD, &data_);
-    if (added_) Shell_NotifyIconW(NIM_SETVERSION, &data_);
+    // O ícone pode já existir mesmo sem sabermos: o Explorer também manda TaskbarCreated
+    // quando a escala da tela muda, e NIM_ADD falha enquanto ele estiver lá.
+    const bool modified = Shell_NotifyIconW(NIM_MODIFY, &data_);
+    if (modified && added_) return;
+    // Se falhar (no logon o Explorer pode não estar pronto), a próxima leitura tenta de novo.
+    added_ = (modified || Shell_NotifyIconW(NIM_ADD, &data_)) && Shell_NotifyIconW(NIM_SETVERSION, &data_);
 }
 
 RECT Tray::rect() const {
