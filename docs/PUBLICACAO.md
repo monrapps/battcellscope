@@ -26,7 +26,8 @@ A conta individual é gratuita e só vale para apps sem relação com negócio o
 ## 3. Colocar a identidade no pacote
 
 1. No produto criado, abra **Product management** > **Product identity**.
-2. Copie os três valores para `packaging/identity.json`, sem redigitar. Maiúsculas, espaços e pontuação precisam ser idênticos.
+2. Rode `.\package.ps1 -Unregister`, para remover o pacote com a identidade de teste.
+3. Copie os três valores para `packaging/identity.json`, sem redigitar. Maiúsculas, espaços e pontuação precisam ser idênticos.
 
 | Partner Center | `identity.json` |
 |---|---|
@@ -43,7 +44,7 @@ Esses valores não são segredo: vão dentro do pacote que todos baixam.
 powershell -ExecutionPolicy Bypass -File .\package.ps1 -Register
 ```
 
-O pacote sai em `dist\battinfo-<versão>-x64.msix` e fica instalado nesta máquina. Abra o battinfo pelo menu Iniciar e confira o painel, o menu do ícone e o início com o Windows. Para remover o teste, use `.\package.ps1 -Unregister`.
+O pacote sai em `dist\battinfo-<versão>-x64.msix` e fica instalado nesta máquina. O `-Register` exige o modo desenvolvedor do Windows ligado. Abra o battinfo pelo menu Iniciar e confira o painel, o menu do ícone e o início com o Windows. Para remover o teste, use `.\package.ps1 -Unregister`.
 
 O Windows App Certification Kit aponta parte dos problemas antes do envio. Ele precisa de um terminal **como administrador**:
 
@@ -71,16 +72,18 @@ No produto, escolha **Start submission**.
 
 **Properties**
 - Categoria: **Utilities + tools**, sem subcategoria.
+- Informações pessoais: responda **Yes**. Ler o número de série da bateria e os programas em execução já conta como acesso, mesmo sem enviar nada.
 - Política de privacidade: `https://github.com/monrapps/battinfo/blob/main/PRIVACY.md`
 - Site: `https://github.com/monrapps/battinfo`
 - Suporte: `https://github.com/monrapps/battinfo/issues`
+- Desmarque o backup de dados do app no OneDrive, que vem ligado: a política diz que os dados ficam no computador.
 - Não marque a opção de acessibilidade: ela não foi testada.
 
 **Age ratings:** escolha a categoria de utilitários e responda "não" a tudo. O app não tem violência, compras, interação entre usuários, conteúdo da internet nem compartilhamento de localização.
 
 **Packages:** envie o `.msix` de `dist\`.
 
-**Store listings:** use os textos abaixo, as capturas e `packaging\store\icone-300.png` como ícone 1:1.
+**Store listings:** use os textos abaixo, as capturas e `packaging\store\icone-300.png` como ícone 1:1. Em **Additional license terms**, nos dois idiomas, informe `https://github.com/monrapps/battinfo/blob/main/LICENSE`. Em branco, valem os termos padrão da Microsoft.
 
 **Submission options:** cole a justificativa e as notas abaixo. Para escolher o dia da estreia, marque a publicação manual.
 
@@ -97,15 +100,15 @@ Depois, **Submit for certification**. A análise costuma levar até três dias �
 **Descrição**
 
 ```
-O battinfo mostra, no próprio ícone da bandeja, a tensão média por célula da bateria do seu notebook. É a medida que melhor diz como a bateria está agora, e o Windows não a mostra em lugar nenhum.
+O battinfo mostra, no próprio ícone da bandeja, a tensão média por célula da bateria do seu notebook. O Windows não mostra esse valor em lugar nenhum.
 
-O Windows também não informa quantas células a bateria tem. O battinfo descobre esse número cruzando duas evidências independentes e diz o quanto confia no resultado. Se preferir, você define o número no menu.
+O Windows também não informa quantas células a bateria tem. O battinfo descobre esse número cruzando até duas evidências independentes e diz o quanto confia no resultado. Se preferir, você define o número no menu.
 
 Clique no ícone para abrir o painel:
 - Tensão por célula e do conjunto, com gráfico das últimas duas horas
 - Potência, corrente e taxa de descarga ou de carga
 - Autonomia ou tempo até a carga cheia, com média estável
-- Consumo estimado por programa, em watts
+- Consumo estimado por programa, em watts (processadores Intel)
 - Capacidade restante, cheia e de projeto, saúde e ciclos
 - Modelo, fabricante, química e outros dados que o firmware informar
 
@@ -116,7 +119,8 @@ O battinfo não acessa a internet, não tem anúncios e não envia dados. Com o 
 Bom saber:
 - Precisa de um computador com bateria de íons de lítio.
 - A tensão por célula é uma média: a tensão do conjunto dividida pelo número de células em série. O app não mede cada célula em separado.
-- O consumo por programa é uma estimativa e depende de o processador informar quanto consome. O que o computador não informa aparece como n/d.
+- Em computadores com mais de uma bateria, só a primeira é mostrada.
+- O consumo por programa é uma estimativa e, por enquanto, funciona só em processadores Intel que informam quanto consomem. O que o computador não informa aparece como n/d.
 - O Windows 11 pode esconder o ícone novo no menu da bandeja. Arraste-o para a barra de tarefas para deixá-lo sempre visível.
 ```
 
@@ -144,15 +148,15 @@ Sem internet, anúncios ou coleta de dados
 **Description**
 
 ```
-battinfo shows your laptop battery's average cell voltage on the tray icon itself. It is the best single measure of how the battery is doing right now, and Windows does not show it anywhere.
+battinfo shows your laptop battery's average cell voltage on the tray icon itself. Windows does not show this value anywhere.
 
-Windows does not tell you how many cells the battery has either. battinfo works that number out from two independent pieces of evidence and tells you how confident it is. You can also set it yourself from the menu.
+Windows does not tell you how many cells the battery has either. battinfo works that number out from up to two independent pieces of evidence and tells you how confident it is. You can also set it yourself from the menu.
 
 Click the icon to open the panel:
 - Cell and pack voltage, with a chart of the last two hours
 - Power, current and charge or discharge rate
 - Time left or time to full, based on a steady average
-- Estimated power use per program, in watts
+- Estimated power use per program, in watts (Intel processors)
 - Remaining, full and design capacity, health and cycle count
 - Model, manufacturer, chemistry and anything else the firmware reports
 
@@ -163,7 +167,8 @@ battinfo does not access the internet, has no ads and sends no data. With the pa
 Good to know:
 - You need a computer with a lithium-ion battery.
 - The cell voltage is an average: pack voltage divided by the number of cells in series. The app does not measure each cell separately.
-- Power use per program is an estimate and depends on the processor reporting its own consumption. Anything your computer does not report is shown as n/a.
+- On computers with more than one battery, only the first one is shown.
+- Power use per program is an estimate and, for now, works only on Intel processors that report their own consumption. Anything your computer does not report is shown as n/a.
 - Windows 11 may hide the new icon in the tray menu. Drag it to the taskbar to keep it visible.
 ```
 
@@ -200,7 +205,7 @@ battinfo is a tray app. When you start it from the Start menu, its panel opens n
 - Click the tray icon, or start the app again, to open the panel.
 - Right-click the tray icon for the menu: theme, number of cells, Windows battery report, start with Windows, privacy policy and exit.
 - The app needs a battery. On a device or virtual machine without one, the panel opens with a message saying that no battery was found.
-- Power use per program needs a processor that reports its energy use through the Windows Energy Meter Interface. Without it, that section says so.
+- Power use per program needs an Intel processor that reports its energy use through the Windows Energy Meter Interface. Without it, that section says so.
 - "Start with Windows" is off by default and uses a StartupTask.
 - No account or network connection is needed.
 ```

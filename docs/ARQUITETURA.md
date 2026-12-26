@@ -69,6 +69,8 @@ Os ciclos ocupados que nenhum processo vivo explica aparecem como "já encerrado
 
 O que o RAPL não cobre é a diferença entre a potência da bateria e a do processador com a memória: tela, disco, rádio, placa de vídeo dedicada e perdas. Na tomada, essa parte é desconhecida.
 
+A divisão exige o canal dos núcleos (`PP0`), que existe nos processadores Intel. Sem ele a seção mostra `n/d`.
+
 A estimativa trata todos os ciclos como iguais. Num processador híbrido, um ciclo num núcleo de desempenho gasta mais que num núcleo eficiente, então programas pesados podem estar subestimados. O aumento de consumo do resto do chip causado por um programa também fica em "chip e memória".
 
 ### Taxa C
@@ -77,7 +79,7 @@ Quando o firmware usa mAh, o driver converte a corrente em potência pela tensã
 
 ### Dígitos de sete segmentos
 
-Numa bandeja a 100 % de escala, o ícone tem 16 × 16 pixels. Fontes comuns borram nesse tamanho. Os segmentos são retângulos alinhados aos pixels, legíveis de 16 px para cima, e o painel usa os mesmos dígitos.
+Numa bandeja a 100 % de escala, o ícone tem 16 × 16 pixels. Fontes comuns borram nesse tamanho. Os segmentos são retângulos alinhados aos pixels, legíveis de 16 px para cima, e o painel usa os mesmos dígitos no tema terminal.
 
 ### Temas
 
@@ -85,7 +87,7 @@ Um `Theme` reúne as cores e diz se a aparência é de terminal. O painel é o m
 
 O ícone segue a barra de tarefas, que tem o próprio modo claro ou escuro, separado do modo dos aplicativos.
 
-`Panel::render` desenha em qualquer destino do Direct2D. A ferramenta `battinfo_shots` usa isso para gerar imagens de todos os temas e estados com dados de demonstração.
+`Panel::render` desenha em qualquer destino do Direct2D. A ferramenta `battinfo_shots` usa isso para gerar imagens dos três temas e dos estados principais, nos dois idiomas, com dados de demonstração.
 
 ### Idiomas
 

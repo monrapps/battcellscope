@@ -4,7 +4,7 @@
 
 *In English: a Windows 11 tray app that shows your laptop battery's average cell voltage on the icon itself, with charge, power, time left, health and power use by program one click away. The interface follows your Windows language, in Portuguese or English.*
 
-O Windows não informa quantas células a bateria tem. O battinfo infere esse número por dois caminhos independentes, explicados em [docs/INFERENCIA.md](docs/INFERENCIA.md).
+O Windows não informa quantas células a bateria tem. O battinfo infere esse número por dois caminhos independentes, explicados em [docs/INFERENCIA.md](https://github.com/monrapps/battinfo/blob/main/docs/INFERENCIA.md).
 
 ## O que ele mostra
 
@@ -24,7 +24,7 @@ O visual pode ser claro, escuro, igual ao do Windows ou terminal, com letras ver
 
 - A tensão por célula é uma **média**: tensão do pack dividida pelo número de células em série. O firmware não expõe a tensão de cada célula, então o battinfo não detecta desbalanceamento.
 - São aceitos packs de íons de lítio (Li-ion ou Li-Po) de 1S a 6S. Se a inferência errar, defina o número no menu do ícone.
-- O consumo por programa é uma **estimativa**: a energia medida nos núcleos e na GPU integrada é dividida pelo uso de cada programa. Tela, disco, rede e placa de vídeo dedicada não são atribuídos a ninguém. A medição depende do processador; sem ela, a seção mostra `n/d`.
+- O consumo por programa é uma **estimativa**: a energia medida nos núcleos e na GPU integrada é dividida pelo uso de cada programa. Tela, disco, rede e placa de vídeo dedicada não são atribuídos a ninguém. Por enquanto funciona só em processadores Intel que informam quanto consomem; nos demais, a seção mostra `n/d`.
 - Com mais de uma bateria, só a primeira é mostrada.
 - O tempo até a carga cheia não conhece limites de carga do fabricante (por exemplo, parar em 80 %) nem a desaceleração perto do fim.
 
@@ -57,14 +57,14 @@ O Windows 11 esconde ícones novos no menu `^` da bandeja. Para deixar o valor s
 
 ## Desinstalar
 
-Na versão da Microsoft Store, desinstale pelo menu Iniciar. Na portátil ou instalada pelo `build.ps1`, desmarque **Iniciar com o Windows** e escolha **Sair**. Depois apague a pasta do programa (`%LOCALAPPDATA%\Programs\battinfo`, se usou o `build.ps1`), `%TEMP%\battinfo-battery-report.html` e a chave `HKCU\Software\battinfo` do Registro.
+Na versão da Microsoft Store, desinstale pelo menu Iniciar. Na portátil ou instalada pelo `build.ps1`, desmarque **Iniciar com o Windows** e escolha **Sair**. Depois apague a pasta do programa (`%LOCALAPPDATA%\Programs\battinfo`, se usou o `build.ps1`) e a chave `HKCU\Software\battinfo` do Registro. Nas duas, apague também `%TEMP%\battinfo-battery-report.html`, se gerou o relatório.
 
 ## Documentação
 
-- [Como o número de células é inferido](docs/INFERENCIA.md)
-- [Arquitetura e decisões](docs/ARQUITETURA.md)
+- [Como o número de células é inferido](https://github.com/monrapps/battinfo/blob/main/docs/INFERENCIA.md)
+- [Arquitetura e decisões](https://github.com/monrapps/battinfo/blob/main/docs/ARQUITETURA.md)
 - [Política de privacidade](PRIVACY.md)
-- [Histórico de versões](CHANGELOG.md)
+- [Histórico de versões](https://github.com/monrapps/battinfo/blob/main/CHANGELOG.md)
 
 ## Licença
 
