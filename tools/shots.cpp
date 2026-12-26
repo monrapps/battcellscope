@@ -1,5 +1,5 @@
-// Desenha o painel com dados de demonstração e salva PNGs, para conferir os temas em todos os
-// estados. Não serve para a página da loja, que exige capturas do app instalado.
+// Desenha o painel com dados de demonstração e salva PNGs, para conferir os temas nos
+// estados principais. Não serve para a página da loja, que exige capturas do app instalado.
 //
 // Uso: battinfo_shots <pasta de saída>
 #include <windows.h>

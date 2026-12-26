@@ -32,9 +32,10 @@ constexpr UINT_PTR kBlinkTimer = 1;
 constexpr auto kOpenInterval = std::chrono::milliseconds(2000);
 constexpr auto kClosedInterval = std::chrono::milliseconds(10000);
 
+constexpr wchar_t kSourceUrl[] = L"https://github.com/monrapps/battinfo";
 constexpr wchar_t kPrivacyUrl[] = L"https://github.com/monrapps/battinfo/blob/main/PRIVACY.md";
 
-enum Command : UINT { kCmdOpen = 1, kCmdPrivacy, kCmdStartup, kCmdTaskbar, kCmdReport, kCmdExit, kCmdSeries = 100, kCmdTheme = 200 };
+enum Command : UINT { kCmdOpen = 1, kCmdSource, kCmdPrivacy, kCmdStartup, kCmdTaskbar, kCmdReport, kCmdExit, kCmdSeries = 100, kCmdTheme = 200 };
 
 // Dentro do pacote da loja, o Windows pode desviar o que se grava em AppData para a pasta do
 // pacote. O navegador, que está fora dele, precisa do caminho verdadeiro.
@@ -44,6 +45,7 @@ std::wstring realPath(const std::wstring& path) {
     std::wstring real(32768, L'\0');
     real.resize(GetFinalPathNameByHandleW(file, real.data(), static_cast<DWORD>(real.size()), FILE_NAME_NORMALIZED));
     CloseHandle(file);
+    if (real.starts_with(L"\\\\?\\UNC\\")) return path;  // na rede não há desvio
     if (real.starts_with(L"\\\\?\\")) real.erase(0, 4);
     return real.empty() ? path : real;
 }
@@ -275,6 +277,7 @@ void App::menu(POINT at) {
                 starts == startup::State::Blocked ? tr().startBlocked : tr().startWithWindows);
     AppendMenuW(root, MF_STRING, kCmdTaskbar, tr().pinIcon);
     AppendMenuW(root, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(root, MF_STRING, kCmdSource, tr().sourceCode);
     AppendMenuW(root, MF_STRING, kCmdPrivacy, tr().privacy);
     AppendMenuW(root, MF_STRING, kCmdExit, tr().exit);
 
@@ -295,6 +298,7 @@ void App::command(UINT id) {
                 ShellExecuteW(nullptr, L"open", L"ms-settings:startupapps", nullptr, nullptr, SW_SHOWNORMAL);
             return;
         case kCmdTaskbar: ShellExecuteW(nullptr, L"open", L"ms-settings:taskbar", nullptr, nullptr, SW_SHOWNORMAL); return;
+        case kCmdSource: ShellExecuteW(nullptr, L"open", kSourceUrl, nullptr, nullptr, SW_SHOWNORMAL); return;
         case kCmdPrivacy: ShellExecuteW(nullptr, L"open", kPrivacyUrl, nullptr, nullptr, SW_SHOWNORMAL); return;
         case kCmdExit: PostQuitMessage(0); return;
     }
@@ -403,7 +407,10 @@ LRESULT App::handle(UINT msg, WPARAM wp, LPARAM lp) {
             PostQuitMessage(0);
             return 0;
         case WM_ENDSESSION:  // fim de sessão ou atualização pela loja
-            if (wp) PostQuitMessage(0);
+            if (wp) {
+                EndMenu();
+                PostQuitMessage(0);
+            }
             return 0;
         case WM_POWERBROADCAST:
             if (wp == PBT_APMPOWERSTATUSCHANGE || wp == PBT_APMRESUMEAUTOMATIC) {
