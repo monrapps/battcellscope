@@ -9,6 +9,8 @@ namespace {
 constexpr wchar_t kKey[] = L"Software\\battinfo";
 constexpr wchar_t kRunKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr wchar_t kRunValue[] = L"battinfo";
+// Onde o Gerenciador de Tarefas anota que o usuário bloqueou o início; o primeiro byte é ímpar.
+constexpr wchar_t kApprovedKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
 constexpr wchar_t kThemeKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
 
 std::optional<DWORD> readDword(const wchar_t* key, const wchar_t* name) {
@@ -33,6 +35,12 @@ void writeDword(const wchar_t* name, DWORD value) {
 void writeString(const wchar_t* key, const wchar_t* name, const std::wstring& value) {
     RegSetKeyValueW(HKEY_CURRENT_USER, key, name, REG_SZ, value.c_str(),
                     static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
+}
+
+bool startupBlocked() {
+    BYTE state[64]{};
+    DWORD size = sizeof state;
+    return !RegGetValueW(HKEY_CURRENT_USER, kApprovedKey, kRunValue, RRF_RT_REG_BINARY, nullptr, state, &size) && (state[0] & 1);
 }
 
 std::wstring quotedExePath() {
@@ -64,11 +72,17 @@ void setNominalMv(const std::wstring& batteryKey, int mv) {
     writeString(kKey, L"NominalBattery", batteryKey);
 }
 
-bool startsWithWindows() { return _wcsicmp(readString(kRunKey, kRunValue).c_str(), quotedExePath().c_str()) == 0; }
+bool startsWithWindows() {
+    return _wcsicmp(readString(kRunKey, kRunValue).c_str(), quotedExePath().c_str()) == 0 && !startupBlocked();
+}
 
 void setStartsWithWindows(bool enabled) {
-    if (enabled) writeString(kRunKey, kRunValue, quotedExePath());
-    else RegDeleteKeyValueW(HKEY_CURRENT_USER, kRunKey, kRunValue);
+    if (enabled) {
+        RegDeleteKeyValueW(HKEY_CURRENT_USER, kApprovedKey, kRunValue);
+        writeString(kRunKey, kRunValue, quotedExePath());
+    } else {
+        RegDeleteKeyValueW(HKEY_CURRENT_USER, kRunKey, kRunValue);
+    }
 }
 
 bool taskbarIsLight() { return readDword(kThemeKey, L"SystemUsesLightTheme").value_or(0) != 0; }
