@@ -12,7 +12,7 @@ O Windows não informa quantas células a bateria tem. O BattCellScope infere es
 - **Tensão:** por célula e do pack, com gráfico das últimas 2 horas, mínimo e máximo da sessão. Passe o mouse no gráfico para ler cada ponto.
 - **Fluxo:** potência instantânea e média, corrente e taxa C.
 - **Tempo:** autonomia ou tempo até a carga cheia, horário previsto e há quanto tempo está na bateria ou na tomada.
-- **Plano de energia:** o plano selecionado e o modo de energia em vigor, como "melhor eficiência energética".
+- **Plano de energia:** o plano selecionado e o modo de energia em vigor, como "melhor eficiência de energia".
 - **Consumo por programa:** os cinco programas que mais gastam, em watts no último minuto e no total desde a última troca entre tomada e bateria (ou desde que o app abriu). Uma barra separa programas, chip e memória e, na bateria, tela e outros.
 - **Capacidade:** restante, cheia e de projeto (Wh e, quando recuperável, mAh), saúde, ciclos e tensão nominal.
 - **Bateria:** modelo, fabricante, química, série, data de fabricação, temperatura e nível de alerta.

@@ -127,7 +127,7 @@ private:
     bool nominalSaved_ = false;
     bool energyKnown_ = false;  // o processador informa quanto consome
     uint64_t hiddenTick_ = 0;
-    bool closedByIcon_ = false;  // o painel fechou porque o botão desceu sobre o ícone
+    RECT closedByIcon_{};  // o ícone sobre o qual o botão desceu, fechando o painel; vazio se nenhum
     HPOWERNOTIFY displayNotify_, planNotify_;
     PowerModeWatcher powerMode_;
     Monitor monitor_;  // por último: é destruído primeiro, antes de quem recebe as leituras
@@ -217,12 +217,13 @@ void App::updateTray() {
     };
     const IconColors colors = iconColors(*theme_, settings::taskbarIsLight());
     const auto& st = snapshot_.status;
-    if (!snapshot_.present || !st.voltageMv) {
+    if (!snapshot_.present) {
         update({}, 0, colors.unknown, phrase(tr().tipNoBattery, kAppName));
         return;
     }
-    const CellEstimate e = cells();
-    const double pack = *st.voltageMv / 1000.0;
+    CellEstimate e = cells();
+    if (!st.voltageMv) e.series = 0;  // sem tensão, a carga e a potência ainda valem
+    const double pack = st.voltageMv.value_or(0) / 1000.0;
     const bool levelKnown = st.capacityMwh && snapshot_.info.fullMwh;
     const double level = levelKnown ? std::min(1.0, static_cast<double>(*st.capacityMwh) / snapshot_.info.fullMwh) : 0;
     const double cell = e.series ? pack / e.series : 0;
@@ -238,8 +239,8 @@ void App::updateTray() {
     if (st.rateMw && !snapshot_.info.relativeUnits) values.watts = *st.rateMw / 1000.0;
 
     std::wstring tip = e.series ? phrase(tr().tipCell, num(cell, 3), e.series) : std::wstring(tr().tipUnknownCells);
-    tip += L"\n" + phrase(tr().tipPack, num(pack, 2));
-    if (levelKnown) tip += L" · " + num(level * 100, 0) + L" %";
+    if (st.voltageMv) tip += L"\n" + phrase(tr().tipPack, num(pack, 2));
+    if (levelKnown) tip += (st.voltageMv ? L" · " : L"\n") + num(level * 100, 0) + L" %";
     if (values.watts) tip += std::format(L"\n{} W", num(*values.watts, 1));
     if (const uint32_t mwh = st.capacityMwh.value_or(0)) {
         if ((values.seconds = history_.secondsToEmpty(mwh))) tip += L" · " + phrase(tr().tipLeft, duration(*values.seconds));
@@ -269,6 +270,7 @@ void App::show() {
     // Encosta na borda da área de trabalho mais próxima do ícone.
     const int y = icon.top < (work.top + work.bottom) / 2 ? work.top + margin : work.bottom - margin - height;
 
+    closedByIcon_ = {};
     panel_.resetView();
     SetWindowPos(hwnd_, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
     // Ao entrar num monitor de outro DPI o Windows reescala a janela; a segunda chamada,
@@ -379,7 +381,9 @@ LRESULT App::handle(UINT msg, WPARAM wp, LPARAM lp) {
             onSnapshot(std::unique_ptr<Snapshot>(reinterpret_cast<Snapshot*>(lp)));
             return 0;
         case kShowMessage:
-            show();
+            // Antes da primeira leitura não há ícone perto do qual abrir.
+            if (snapshot_.tickMs) show();
+            else openPanel_ = true;
             return 0;
         case kPowerModeMessage:
             power_.mode = static_cast<EFFECTIVE_POWER_MODE>(wp);
@@ -392,8 +396,12 @@ LRESULT App::handle(UINT msg, WPARAM wp, LPARAM lp) {
                 case NIN_KEYSELECT:
                     // O clique que fecha o painel (por perda de foco) não deve reabri-lo ao
                     // soltar o botão, mesmo que seja um clique lento.
-                    if (IsWindowVisible(hwnd_)) hide();
-                    else if (GetTickCount64() - hiddenTick_ > (closedByIcon_ ? 2000u : 300u)) show();
+                    if (IsWindowVisible(hwnd_)) {
+                        hide();
+                    } else {
+                        const POINT p{GET_X_LPARAM(wp), GET_Y_LPARAM(wp)};
+                        if (GetTickCount64() - hiddenTick_ > (PtInRect(&closedByIcon_, p) ? 2000u : 300u)) show();
+                    }
                     break;
                 case WM_CONTEXTMENU:
                     menu({GET_X_LPARAM(wp), GET_Y_LPARAM(wp)});
@@ -451,10 +459,11 @@ LRESULT App::handle(UINT msg, WPARAM wp, LPARAM lp) {
             if (LOWORD(wp) == WA_INACTIVE && IsWindowVisible(hwnd_)) {
                 POINT p{};
                 GetCursorPos(&p);
-                closedByIcon_ = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) && std::ranges::any_of(trays_, [p](const auto& tray) {
+                closedByIcon_ = {};
+                for (const auto& tray : trays_) {
                     const RECT icon = tray ? tray->rect() : RECT{};
-                    return PtInRect(&icon, p) != 0;
-                });
+                    if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) && PtInRect(&icon, p)) closedByIcon_ = icon;
+                }
                 hide();
             }
             return 0;

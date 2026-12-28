@@ -94,9 +94,10 @@ bool drawAll(const std::wstring& out) {
     const Demo discharging(false), charging(true, 0.47), low(false, 0.06);
     Snapshot critical = low.snapshot;
     critical.status.voltageMv = 13720;
+    const PowerState longPlan{L"Plano do departamento de engenharia para notebooks em campo", EffectivePowerModeBatterySaver};
 
     struct Shot { const wchar_t* name; const Theme& theme; PanelData data; std::optional<POINT> hover; };
-    const PanelData lowData{critical, low.history, &low.consumption, low.power, {4, Confidence::Medium, std::nullopt}, false};
+    const PanelData lowData{critical, low.history, &low.consumption, longPlan, {4, Confidence::Medium, std::nullopt}, false};
     const Shot shots[] = {
         {L"painel-claro", kLightTheme, discharging.data(), {}},
         {L"painel-escuro", kDarkTheme, discharging.data(), POINT{300, 260}},

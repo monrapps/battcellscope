@@ -96,12 +96,6 @@ const wchar_t* modeName(EFFECTIVE_POWER_MODE mode) {
     }
 }
 
-std::wstring powerPlan(const PowerState& p) {
-    const wchar_t* mode = p.mode ? modeName(*p.mode) : nullptr;
-    if (p.plan.empty()) return mode ? mode : tr().unknown;
-    return mode ? p.plan + L" · " + mode : p.plan;
-}
-
 float niceStep(float span, int targetTicks) {
     for (float step : {0.005f, 0.01f, 0.02f, 0.05f, 0.1f, 0.2f, 0.5f}) {
         if (span / step <= static_cast<float>(targetTicks)) return step;
@@ -385,9 +379,19 @@ void Panel::draw(const PanelData& d) {
     drawSection(tr().time, time, right, 324);
     // Ocupa as duas colunas: o nome do plano vem do fabricante e pode ser longo.
     text(tr().powerPlan, body_.Get(), {kMargin, 428, kWidth - kMargin, 428 + kRowHeight}, theme_->muted);
-    const std::wstring plan = powerPlan(d.power);
-    text(plan, body_.Get(), {kMargin + textWidth(tr().powerPlan, body_.Get()) + 12, 428, kWidth - kMargin, 428 + kRowHeight},
-         plan == tr().unknown ? theme_->muted : theme_->text, DWRITE_TEXT_ALIGNMENT_TRAILING);
+    const wchar_t* mode = d.power.mode ? modeName(*d.power.mode) : nullptr;
+    const float planLeft = kMargin + textWidth(tr().powerPlan, body_.Get()) + 12;
+    float planRight = kWidth - kMargin;
+    // O modo é desenhado à parte: se faltar espaço, as reticências cortam só o nome do plano.
+    if (mode) {
+        const std::wstring suffix = d.power.plan.empty() ? mode : std::wstring(L" · ") + mode;
+        text(suffix, body_.Get(), {planLeft, 428, planRight, 428 + kRowHeight}, theme_->text, DWRITE_TEXT_ALIGNMENT_TRAILING);
+        planRight -= textWidth(suffix, body_.Get());
+    }
+    if (!mode || !d.power.plan.empty()) {
+        text(orUnknown(d.power.plan), body_.Get(), {planLeft, 428, planRight, 428 + kRowHeight},
+             d.power.plan.empty() ? theme_->muted : theme_->text, DWRITE_TEXT_ALIGNMENT_TRAILING);
+    }
     drawConsumption(d, 458);
     drawSection(tr().capacity, capacityRows, kMargin, 634);
     drawSection(tr().battery, identity, right, 634);
