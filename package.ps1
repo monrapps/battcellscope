@@ -13,9 +13,9 @@ $identity = Get-Content "$PSScriptRoot\packaging\identity.json" -Raw -Encoding U
 $layout = "$PSScriptRoot\build\package"
 # Pela pasta, e não pelo nome: acha o teste mesmo depois de trocar a identidade e nunca toca na
 # versão instalada pela loja.
-function Remove-TestPackage { Get-AppxPackage | Where-Object InstallLocation -eq $layout | Remove-AppxPackage }
+function Get-TestPackage { Get-AppxPackage | Where-Object InstallLocation -eq $layout }
 if ($Unregister) {
-    Remove-TestPackage
+    Get-TestPackage | Remove-AppxPackage
     return
 }
 if ((Get-Content "$PSScriptRoot\CMakeLists.txt" -Raw) -notmatch 'project\(battcellscope VERSION (\d+\.\d+\.\d+)') { throw 'Versão não encontrada no CMakeLists.txt.' }
@@ -36,7 +36,7 @@ if (-not $kit) { throw 'makeappx.exe não encontrado. Instale o Windows SDK.' }
 $tools = $kit.DirectoryName
 
 # O pacote registrado para teste usa esta pasta: precisa sair antes de ela ser refeita.
-Remove-TestPackage
+Get-TestPackage | Remove-AppxPackage -PreserveApplicationData  # mantém as preferências de quem testa
 if (Test-Path $layout) { Remove-Item $layout -Recurse -Force }
 New-Item -ItemType Directory -Force $layout, "$PSScriptRoot\dist" | Out-Null
 Copy-Item $exe, "$PSScriptRoot\LICENSE" $layout  # a GPL exige que a licença acompanhe o programa
