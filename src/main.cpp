@@ -24,7 +24,7 @@
 
 namespace {
 
-constexpr wchar_t kClassName[] = L"battinfo.panel";
+constexpr wchar_t kClassName[] = L"BattCellScope.panel";
 constexpr UINT kTrayMessage = WM_APP + 1;
 constexpr UINT kSnapshotMessage = WM_APP + 2;
 constexpr UINT kShowMessage = WM_APP + 3;
@@ -55,7 +55,7 @@ void openWindowsReport() {
     std::thread([] {
         wchar_t temp[MAX_PATH + 1]{}, system[MAX_PATH]{};
         if (!GetTempPathW(MAX_PATH, temp) || !GetSystemDirectoryW(system, MAX_PATH)) return;
-        const std::wstring report = std::wstring(temp) + L"battinfo-battery-report.html";
+        const std::wstring report = std::wstring(temp) + L"BattCellScope-battery-report.html";
         const std::wstring exe = std::wstring(system) + L"\\powercfg.exe";
         std::wstring command = std::format(L"\"{}\" /batteryreport /output \"{}\"", exe, report);
         STARTUPINFOW si{sizeof si};
@@ -442,7 +442,7 @@ void followWindowsLanguage() {
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
     followWindowsLanguage();
     const bool openPanel = !startup::launchedByWindows(commandLine);
-    CreateMutexW(nullptr, FALSE, L"Local\\battinfo.instance");
+    CreateMutexW(nullptr, FALSE, L"Local\\BattCellScope.instance");
     // Acesso negado também é "já existe": a primeira instância foi aberta como administrador.
     if (const DWORD error = GetLastError(); error == ERROR_ALREADY_EXISTS || error == ERROR_ACCESS_DENIED) {
         // Já está rodando: a segunda execução só abre o painel da primeira.

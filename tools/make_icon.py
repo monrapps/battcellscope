@@ -148,7 +148,7 @@ def run(job):
 
 
 def main():
-    write_ico(ROOT / "res" / "battinfo.ico")
+    write_ico(ROOT / "res" / "battcellscope.ico")
     work = list(jobs())
     for path, _, _ in work:
         path.parent.mkdir(parents=True, exist_ok=True)

@@ -1,9 +1,9 @@
 ﻿<#
 .SYNOPSIS
-  Compila o battinfo com o MSVC, roda os testes e, opcionalmente, instala.
+  Compila o BattCellScope com o MSVC, roda os testes e, opcionalmente, instala.
 .EXAMPLE
   .\build.ps1            # Release + testes
-  .\build.ps1 -Install   # também copia para %LOCALAPPDATA%\Programs\battinfo e abre
+  .\build.ps1 -Install   # também copia para %LOCALAPPDATA%\Programs\BattCellScope e abre
 #>
 param(
     [ValidateSet('Release', 'Debug')] [string]$Config = 'Release',
@@ -40,10 +40,10 @@ ctest --test-dir $build --output-on-failure
 if ($LASTEXITCODE) { throw 'Testes falharam.' }
 
 if ($Install) {
-    $dest = Join-Path $env:LOCALAPPDATA 'Programs\battinfo'
-    $exe = Join-Path $dest 'battinfo.exe'
+    $dest = Join-Path $env:LOCALAPPDATA 'Programs\BattCellScope'
+    $exe = Join-Path $dest 'BattCellScope.exe'
     # Só uma instância roda por vez, então a que estiver aberta precisa sair, venha de onde vier.
-    foreach ($running in Get-Process battinfo -ErrorAction SilentlyContinue) {
+    foreach ($running in Get-Process BattCellScope -ErrorAction SilentlyContinue) {
         # Pede para fechar, o que também remove o ícone; força só se não atender.
         taskkill /PID $running.Id | Out-Null
         if (-not $running.WaitForExit(3000)) { $running | Stop-Process -Force }
@@ -51,7 +51,7 @@ if ($Install) {
     New-Item -ItemType Directory -Force $dest | Out-Null
     # O processo recém-encerrado pode segurar o arquivo por alguns instantes.
     for ($i = 0; ; $i++) {
-        try { Copy-Item "$build\battinfo.exe" $exe -Force; break }
+        try { Copy-Item "$build\BattCellScope.exe" $exe -Force; break }
         catch { if ($i -ge 10) { throw }; Start-Sleep -Milliseconds 200 }
     }
     Start-Process $exe

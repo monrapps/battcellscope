@@ -12,9 +12,9 @@
 
 namespace {
 
-constexpr wchar_t kTaskId[] = L"battinfo";  // o mesmo TaskId de packaging/AppxManifest.xml
+constexpr wchar_t kTaskId[] = L"BattCellScope";  // o mesmo TaskId de packaging/AppxManifest.xml
 constexpr wchar_t kRunKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-constexpr wchar_t kRunValue[] = L"battinfo";
+constexpr wchar_t kRunValue[] = L"BattCellScope";
 // Onde o Gerenciador de Tarefas anota que o usuário bloqueou o início; o primeiro byte é ímpar.
 constexpr wchar_t kApprovedKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
 

@@ -18,18 +18,18 @@ if ($Unregister) {
     Remove-TestPackage
     return
 }
-if ((Get-Content "$PSScriptRoot\CMakeLists.txt" -Raw) -notmatch 'project\(battinfo VERSION (\d+\.\d+\.\d+)') { throw 'Versão não encontrada no CMakeLists.txt.' }
+if ((Get-Content "$PSScriptRoot\CMakeLists.txt" -Raw) -notmatch 'project\(battcellscope VERSION (\d+\.\d+\.\d+)') { throw 'Versão não encontrada no CMakeLists.txt.' }
 $version = $Matches[1]
 
 if ($Register) {
     # Só uma instância roda por vez: a que estiver aberta impediria testar a do pacote.
-    foreach ($running in Get-Process battinfo -ErrorAction SilentlyContinue) {
+    foreach ($running in Get-Process BattCellScope -ErrorAction SilentlyContinue) {
         taskkill /PID $running.Id | Out-Null
         if (-not $running.WaitForExit(3000)) { $running | Stop-Process -Force }
     }
 }
 & "$PSScriptRoot\build.ps1"
-$exe = "$PSScriptRoot\build\Release\battinfo.exe"
+$exe = "$PSScriptRoot\build\Release\BattCellScope.exe"
 
 $kit = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\makeappx.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
 if (-not $kit) { throw 'makeappx.exe não encontrado. Instale o Windows SDK.' }
@@ -61,7 +61,7 @@ $xml.Save($config)
 if ($LASTEXITCODE) { throw 'makepri new falhou.' }
 Remove-Item "$layout\Strings" -Recurse  # os textos já estão no resources.pri
 
-$base = "$PSScriptRoot\dist\battinfo-$version-x64"
+$base = "$PSScriptRoot\dist\BattCellScope-$version-x64"
 $log = & "$tools\makeappx.exe" pack /o /h SHA256 /d $layout /p "$base.msix"
 if ($LASTEXITCODE) { $log | Out-Host; throw 'makeappx falhou.' }
 

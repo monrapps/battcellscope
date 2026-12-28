@@ -1,6 +1,8 @@
 # Publicação na Microsoft Store
 
-O battinfo vai para a loja como pacote MSIX. A Microsoft assina, hospeda e atualiza o pacote de graça. Um instalador comum (EXE ou MSI) exigiria certificado pago e hospedagem própria.
+O BattCellScope vai para a loja como pacote MSIX. A Microsoft assina, hospeda e atualiza o pacote de graça. Um instalador comum (EXE ou MSI) exigiria certificado pago e hospedagem própria.
+
+O app é **gratuito** e sai por uma conta **individual**, com o publicador **MonRa**. Vender exigiria reavaliar o tipo de conta: o contrato pede conta de empresa quando a venda tem relação com a profissão de quem publica.
 
 As regras citadas aqui foram conferidas em dezembro de 2026. Se o portal mostrar algo diferente, vale o portal.
 
@@ -8,7 +10,7 @@ As regras citadas aqui foram conferidas em dezembro de 2026. Se o portal mostrar
 
 - Conta Microsoft **pessoal**. Conta de trabalho ou escola não serve.
 - Documento oficial com foto e um celular, para a verificação de identidade.
-- O nome que vai aparecer como publicador. Ele fica visível para todos e é difícil de corrigir depois. Se parecer nome de empresa, a Microsoft pode exigir conta de empresa.
+- O nome do publicador, **MonRa**. Ele fica visível para todos e é difícil de corrigir depois.
 
 A conta individual é gratuita e só vale para apps sem relação com negócio ou profissão. Ela não pode ser convertida em conta de empresa.
 
@@ -21,7 +23,7 @@ A conta individual é gratuita e só vale para apps sem relação com negócio o
 ## 2. Reservar o nome
 
 1. No [Partner Center](https://partner.microsoft.com/dashboard), abra **Apps and games** > **New product** > **MSIX or PWA app**.
-2. Digite o nome, verifique a disponibilidade e reserve. A reserva cai se não for usada em três meses.
+2. Digite **BattCellScope**, verifique a disponibilidade e reserve. A reserva cai se não for usada em três meses.
 
 ## 3. Colocar a identidade no pacote
 
@@ -44,14 +46,14 @@ Esses valores não são segredo: vão dentro do pacote que todos baixam.
 powershell -ExecutionPolicy Bypass -File .\package.ps1 -Register
 ```
 
-O pacote sai em `dist\battinfo-<versão>-x64.msix` e fica instalado nesta máquina. O `-Register` exige o modo desenvolvedor do Windows ligado. Abra o battinfo pelo menu Iniciar e confira o painel, o menu do ícone e o início com o Windows. Para remover o teste, use `.\package.ps1 -Unregister`.
+O pacote sai em `dist\BattCellScope-<versão>-x64.msix` e fica instalado nesta máquina. O `-Register` exige o modo desenvolvedor do Windows ligado. Abra o BattCellScope pelo menu Iniciar e confira o painel, o menu do ícone e o início com o Windows. Para remover o teste, use `.\package.ps1 -Unregister`.
 
 O Windows App Certification Kit aponta parte dos problemas antes do envio. Ele precisa de um terminal **como administrador**:
 
 ```powershell
 $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
 & $kit reset
-& $kit test -appxpackagepath (Resolve-Path .\dist\battinfo-1.0.0-x64.msix) -reportoutputpath "$PWD\build\wack.xml"
+& $kit test -appxpackagepath (Resolve-Path .\dist\BattCellScope-1.0.0-x64.msix) -reportoutputpath "$PWD\build\wack.xml"
 ```
 
 ## 5. Fazer as capturas de tela
@@ -68,7 +70,7 @@ Antes de enviar, confira se não aparecem nome de usuário, programas que você 
 
 No produto, escolha **Start submission**.
 
-**Pricing and availability:** mercados, público e preço. O padrão é todos os mercados.
+**Pricing and availability:** todos os mercados, público geral e preço **Free**.
 
 **Properties**
 - Categoria: **Utilities + tools**, sem subcategoria.
@@ -100,9 +102,9 @@ Depois, **Submit for certification**. A análise costuma levar até três dias �
 **Descrição**
 
 ```
-O battinfo mostra, no próprio ícone da bandeja, a tensão média por célula da bateria do seu notebook. O Windows não mostra esse valor em lugar nenhum.
+O BattCellScope mostra, no próprio ícone da bandeja, a tensão média por célula da bateria do seu notebook. O Windows não mostra esse valor em lugar nenhum.
 
-O Windows também não informa quantas células a bateria tem. O battinfo descobre esse número cruzando até duas evidências independentes e diz o quanto confia no resultado. Se preferir, você define o número no menu.
+O Windows também não informa quantas células a bateria tem. O BattCellScope descobre esse número cruzando até duas evidências independentes e diz o quanto confia no resultado. Se preferir, você define o número no menu.
 
 Clique no ícone para abrir o painel:
 - Tensão por célula e do conjunto, com gráfico das últimas duas horas
@@ -114,7 +116,9 @@ Clique no ícone para abrir o painel:
 
 O visual pode ser claro, escuro, igual ao do Windows ou no estilo terminal.
 
-O battinfo não acessa a internet, não tem anúncios e não envia dados. Com o painel fechado, quase não usa o processador.
+O BattCellScope não acessa a internet, não tem anúncios e não envia dados. Com o painel fechado, quase não usa o processador.
+
+É software livre sob a licença GNU GPL v3.0: você pode usar, copiar, modificar e redistribuir. O código-fonte está no site do app.
 
 Bom saber:
 - Precisa de um computador com bateria de íons de lítio.
@@ -148,9 +152,9 @@ Sem internet, anúncios ou coleta de dados
 **Description**
 
 ```
-battinfo shows your laptop battery's average cell voltage on the tray icon itself. Windows does not show this value anywhere.
+BattCellScope shows your laptop battery's average cell voltage on the tray icon itself. Windows does not show this value anywhere.
 
-Windows does not tell you how many cells the battery has either. battinfo works that number out from up to two independent pieces of evidence and tells you how confident it is. You can also set it yourself from the menu.
+Windows does not tell you how many cells the battery has either. BattCellScope works that number out from up to two independent pieces of evidence and tells you how confident it is. You can also set it yourself from the menu.
 
 Click the icon to open the panel:
 - Cell and pack voltage, with a chart of the last two hours
@@ -162,7 +166,9 @@ Click the icon to open the panel:
 
 Choose a light, dark, system or terminal look.
 
-battinfo does not access the internet, has no ads and sends no data. With the panel closed it barely uses the processor.
+BattCellScope does not access the internet, has no ads and sends no data. With the panel closed it barely uses the processor.
+
+It is free software under the GNU GPL v3.0 license: you may use, copy, modify and redistribute it. The source code is on the app's website.
 
 Good to know:
 - You need a computer with a lithium-ion battery.
@@ -194,13 +200,13 @@ Em inglês, porque é o idioma dos revisores.
 **Justificativa de runFullTrust** (*Submission options > Restricted capabilities*)
 
 ```
-battinfo is a classic Win32 desktop app written in C++ and packaged as MSIX, so it needs runFullTrust to run as a medium integrity process. It relies on Win32 APIs that sandboxed apps cannot use: battery class driver IOCTLs (IOCTL_BATTERY_QUERY_*) to read the battery voltage, the Energy Meter Interface (IOCTL_EMI_*) to read processor power, process enumeration to estimate power use per program, and Shell_NotifyIcon to draw the value on the tray icon. The app never requests elevation, installs no drivers or services, does not access the network and does not change system settings.
+BattCellScope is a classic Win32 desktop app written in C++ and packaged as MSIX, so it needs runFullTrust to run as a medium integrity process. It relies on Win32 APIs that sandboxed apps cannot use: battery class driver IOCTLs (IOCTL_BATTERY_QUERY_*) to read the battery voltage, the Energy Meter Interface (IOCTL_EMI_*) to read processor power, process enumeration to estimate power use per program, and Shell_NotifyIcon to draw the value on the tray icon. The app never requests elevation, installs no drivers or services, does not access the network and does not change system settings.
 ```
 
 **Notas para certificação** (*Notes for certification*)
 
 ```
-battinfo is a tray app. When you start it from the Start menu, its panel opens near the taskbar. The panel closes when you click elsewhere; the app keeps running as a tray icon. Windows 11 may place the icon in the hidden icons area (the ^ button).
+BattCellScope is a tray app. When you start it from the Start menu, its panel opens near the taskbar. The panel closes when you click elsewhere; the app keeps running as a tray icon. Windows 11 may place the icon in the hidden icons area (the ^ button).
 
 - Click the tray icon, or start the app again, to open the panel.
 - Right-click the tray icon for the menu: theme, number of cells, Windows battery report, start with Windows, privacy policy and exit.
@@ -214,4 +220,5 @@ battinfo is a tray app. When you start it from the Start menu, its panel opens n
 
 1. Aumente a versão no `project()` do `CMakeLists.txt` e atualize o `CHANGELOG.md`.
 2. Rode `.\package.ps1 -Register` e teste.
-3. No Partner Center, crie uma atualização do envio, troque o pacote e preencha as novidades.
+3. Crie uma tag no GitHub com o número da versão. A GPL exige que o código daquela versão continue disponível.
+4. No Partner Center, crie uma atualização do envio, troque o pacote e preencha as novidades.

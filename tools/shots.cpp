@@ -1,7 +1,7 @@
 // Desenha o painel com dados de demonstração e salva PNGs, para conferir os temas nos
 // estados principais. Não serve para a página da loja, que exige capturas do app instalado.
 //
-// Uso: battinfo_shots <pasta de saída>
+// Uso: battcellscope_shots <pasta de saída>
 #include <windows.h>
 #include <d2d1.h>
 #include <wincodec.h>
@@ -125,7 +125,7 @@ int wmain(int argc, wchar_t** argv) {
     if (argc < 2 || FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)) ||
         FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) ||
         FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, d2d.GetAddressOf()))) {
-        std::puts("uso: battinfo_shots <pasta de saída>");
+        std::puts("uso: battcellscope_shots <pasta de saída>");
         return 1;
     }
     const std::wstring out = std::wstring(argv[1]) + L"\\";

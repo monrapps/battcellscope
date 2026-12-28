@@ -1,6 +1,6 @@
 # Arquitetura
 
-O battinfo é um executável Win32 único em C++20, sem dependências além do Windows.
+O BattCellScope é um executável Win32 único em C++20, sem dependências além do Windows.
 
 ```
 bateria e processador ──IOCTL──> Monitor (thread) ──PostMessage──> App (thread de UI)
@@ -53,13 +53,13 @@ Um monitor de bateria não pode gastar bateria:
 
 ### Estimativas de tempo
 
-A estimativa do Windows usa a potência instantânea e oscila muito. O battinfo usa uma média exponencial com constante de 3 minutos, que recomeça quando o fluxo inverte ou depois de uma suspensão. Até completar os 3 minutos ela é uma média simples, para a primeira leitura não dominar o resultado. O valor instantâneo aparece ao lado, como "No ritmo atual".
+A estimativa do Windows usa a potência instantânea e oscila muito. O BattCellScope usa uma média exponencial com constante de 3 minutos, que recomeça quando o fluxo inverte ou depois de uma suspensão. Até completar os 3 minutos ela é uma média simples, para a primeira leitura não dominar o resultado. O valor instantâneo aparece ao lado, como "No ritmo atual".
 
 O gráfico não liga pontos separados por mais de 45 segundos: ali não houve medição.
 
 ### Consumo por programa
 
-O Windows não informa quantos watts cada programa gasta. O battinfo estima em três passos:
+O Windows não informa quantos watts cada programa gasta. O BattCellScope estima em três passos:
 
 1. **Mede a energia.** A Energy Meter Interface (EMI) do Windows expõe os contadores RAPL do processador, sem exigir administrador: pacote, núcleos, GPU integrada e memória.
 2. **Divide a energia dos núcleos** pelos ciclos de CPU que cada processo usou no intervalo. Processos com o mesmo executável são somados.
@@ -87,7 +87,7 @@ Um `Theme` reúne as cores e diz se a aparência é de terminal. O painel é o m
 
 O ícone segue a barra de tarefas, que tem o próprio modo claro ou escuro, separado do modo dos aplicativos.
 
-`Panel::render` desenha em qualquer destino do Direct2D. A ferramenta `battinfo_shots` usa isso para gerar imagens dos três temas e dos estados principais, nos dois idiomas, com dados de demonstração.
+`Panel::render` desenha em qualquer destino do Direct2D. A ferramenta `battcellscope_shots` usa isso para gerar imagens dos três temas e dos estados principais, nos dois idiomas, com dados de demonstração.
 
 ### Idiomas
 
@@ -97,7 +97,7 @@ Os textos do pacote ficam em `packaging/Strings`.
 
 ### Um executável, duas formas de distribuir
 
-O mesmo `battinfo.exe` vai no pacote da Microsoft Store e no zip portátil. Ele descobre em qual está com `GetCurrentPackageFullName`, e só o início automático muda:
+O mesmo `BattCellScope.exe` vai no pacote da Microsoft Store e no zip portátil. Ele descobre em qual está com `GetCurrentPackageFullName`, e só o início automático muda:
 
 - **No pacote**, usa a `StartupTask` declarada no manifesto. A chave `Run` do Registro ficaria isolada dentro do pacote. Se o usuário desativar a tarefa nas Configurações, só ele pode reativá-la, e o menu abre a página certa.
 - **Fora dele**, usa a chave `Run`, com o argumento `--bandeja`.

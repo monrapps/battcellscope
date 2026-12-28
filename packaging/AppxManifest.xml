@@ -27,7 +27,7 @@
   </Resources>
 
   <Applications>
-    <Application Id="battinfo" Executable="battinfo.exe" uap10:RuntimeBehavior="packagedClassicApp" uap10:TrustLevel="mediumIL">
+    <Application Id="BattCellScope" Executable="BattCellScope.exe" uap10:RuntimeBehavior="packagedClassicApp" uap10:TrustLevel="mediumIL">
       <uap:VisualElements
         DisplayName="@DISPLAY_NAME@"
         Description="ms-resource:Description"
@@ -36,8 +36,8 @@
         Square44x44Logo="Assets\Square44x44Logo.png" />
       <Extensions>
         <!-- Desligada até o usuário marcar "Iniciar com o Windows" no menu. O TaskId é o de src/startup.cpp. -->
-        <uap5:Extension Category="windows.startupTask" Executable="battinfo.exe" EntryPoint="Windows.FullTrustApplication">
-          <uap5:StartupTask TaskId="battinfo" Enabled="false" DisplayName="@DISPLAY_NAME@" />
+        <uap5:Extension Category="windows.startupTask" Executable="BattCellScope.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:StartupTask TaskId="BattCellScope" Enabled="false" DisplayName="@DISPLAY_NAME@" />
         </uap5:Extension>
       </Extensions>
     </Application>

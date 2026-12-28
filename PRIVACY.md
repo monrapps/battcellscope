@@ -1,10 +1,10 @@
-# Política de privacidade do battinfo
+# Política de privacidade do BattCellScope
 
-*[English version below](#battinfo-privacy-policy)*
+*[English version below](#battcellscope-privacy-policy)*
 
 Em vigor desde 26 de dezembro de 2026.
 
-O battinfo **não coleta nem envia dados**. Ele não tem conta, anúncios nem telemetria, e não acessa a internet. Tudo o que ele lê fica no seu computador.
+O BattCellScope **não coleta nem envia dados**. Ele não tem conta, anúncios nem telemetria, e não acessa a internet. Tudo o que ele lê fica no seu computador.
 
 ## O que o app lê e para quê
 
@@ -17,7 +17,7 @@ Fora o que a próxima seção lista, essas leituras ficam só na memória e some
 
 ## O que o app guarda
 
-- **Preferências**, no Registro do Windows do seu usuário (`HKCU\Software\battinfo`; na versão da Microsoft Store, numa área reservada ao app): tema, número de células escolhido, tensão nominal estimada e um identificador da bateria, que inclui o número de série dela.
+- **Preferências**, no Registro do Windows do seu usuário (`HKCU\Software\BattCellScope`; na versão da Microsoft Store, numa área reservada ao app): tema, número de células escolhido, tensão nominal estimada e um identificador da bateria, que inclui o número de série dela.
 - **Início com o Windows**, só na versão portátil e se você ligar: o caminho do programa, na chave `Run` do seu usuário no Registro.
 - **Relatório de bateria do Windows**, só quando você o pede no menu. Quem o gera é o próprio Windows. Ele contém o nome do computador, o número de série da bateria e o histórico de uso, e fica na pasta de arquivos temporários do seu usuário.
 
@@ -29,7 +29,7 @@ Se você instalou pela Microsoft Store, a Microsoft coleta dados de instalação
 
 ## Como apagar
 
-Ao desinstalar a versão da Microsoft Store, o Windows remove as preferências. Na versão portátil, desmarque **Iniciar com o Windows** e apague a chave `HKCU\Software\battinfo`. O relatório, se você o gerou, é o arquivo `battinfo-battery-report.html` na pasta `%TEMP%`.
+Ao desinstalar a versão da Microsoft Store, o Windows remove as preferências. Na versão portátil, desmarque **Iniciar com o Windows** e apague a chave `HKCU\Software\BattCellScope`. O relatório, se você o gerou, é o arquivo `BattCellScope-battery-report.html` na pasta `%TEMP%`.
 
 ## Dúvidas
 
@@ -37,11 +37,11 @@ Abra uma questão em <https://github.com/monrapps/battinfo/issues>.
 
 ---
 
-# battinfo privacy policy
+# BattCellScope privacy policy
 
 Effective December 26, 2026.
 
-battinfo **does not collect or send any data**. It has no accounts, ads or telemetry, and it does not access the internet. Everything it reads stays on your computer.
+BattCellScope **does not collect or send any data**. It has no accounts, ads or telemetry, and it does not access the internet. Everything it reads stays on your computer.
 
 ## What the app reads and why
 
@@ -54,7 +54,7 @@ Except for what the next section lists, these readings are kept in memory only a
 
 ## What the app stores
 
-- **Preferences**, in your user's Windows Registry (`HKCU\Software\battinfo`; in the Microsoft Store version, an area reserved for the app): theme, chosen cell count, estimated nominal voltage, and a battery identifier that includes the battery's serial number.
+- **Preferences**, in your user's Windows Registry (`HKCU\Software\BattCellScope`; in the Microsoft Store version, an area reserved for the app): theme, chosen cell count, estimated nominal voltage, and a battery identifier that includes the battery's serial number.
 - **Start with Windows**, only in the portable version and if you turn it on: the program's path, in your user's `Run` key in the Registry.
 - **Windows battery report**, only when you request it from the menu. Windows itself generates it. It contains the computer name, the battery serial number and usage history, and it is saved in your user's temporary files folder.
 
@@ -66,7 +66,7 @@ If you installed the app from the Microsoft Store, Microsoft collects installati
 
 ## How to delete your data
 
-When you uninstall the Microsoft Store version, Windows removes the preferences. For the portable version, clear **Start with Windows** and delete the `HKCU\Software\battinfo` key. If you generated a report, it is the file `battinfo-battery-report.html` in the `%TEMP%` folder.
+When you uninstall the Microsoft Store version, Windows removes the preferences. For the portable version, clear **Start with Windows** and delete the `HKCU\Software\BattCellScope` key. If you generated a report, it is the file `BattCellScope-battery-report.html` in the `%TEMP%` folder.
 
 ## Questions
 

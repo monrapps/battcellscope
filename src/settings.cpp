@@ -6,7 +6,7 @@
 
 namespace {
 
-constexpr wchar_t kKey[] = L"Software\\battinfo";
+constexpr wchar_t kKey[] = L"Software\\BattCellScope";
 constexpr wchar_t kThemeKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
 
 std::optional<DWORD> readDword(const wchar_t* key, const wchar_t* name) {

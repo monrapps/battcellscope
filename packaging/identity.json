@@ -1,6 +1,6 @@
 {
-  "name": "monrapps.battinfo.teste",
-  "publisher": "CN=battinfo-teste",
-  "publisherDisplayName": "monrapps",
-  "displayName": "battinfo"
+  "name": "MonRa.BattCellScope.teste",
+  "publisher": "CN=BattCellScope-teste",
+  "publisherDisplayName": "MonRa",
+  "displayName": "BattCellScope"
 }

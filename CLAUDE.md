@@ -18,9 +18,9 @@ python tools\make_icon.py                                            # regenera 
 ```
 
 - `cl`, `cmake` e `ninja` não estão no PATH. O `build.ps1` carrega o ambiente do MSVC.
-- O link falha com o app aberto a partir de `build\`. Feche antes com `taskkill /IM battinfo.exe`, que encerra de forma limpa se o menu do ícone estiver fechado.
-- O alvo `battinfo_shots` do CMake desenha o painel nos três temas e nos estados principais (o terminal, só descarregando), nos dois idiomas e com dados de demonstração. Use-o para conferir mudanças visuais.
-- A versão fica só no `project()` do `CMakeLists.txt`. O `assemblyIdentity` de `res/battinfo.manifest` é fixo e não precisa acompanhar. A loja exige que o primeiro número não seja 0.
+- O link falha com o app aberto a partir de `build\`. Feche antes com `taskkill /IM BattCellScope.exe`, que encerra de forma limpa se o menu do ícone estiver fechado.
+- O alvo `battcellscope_shots` do CMake desenha o painel nos três temas e nos estados principais (o terminal, só descarregando), nos dois idiomas e com dados de demonstração. Use-o para conferir mudanças visuais.
+- A versão fica só no `project()` do `CMakeLists.txt`. O `assemblyIdentity` de `res/battcellscope.manifest` é fixo e não precisa acompanhar. A loja exige que o primeiro número não seja 0.
 - Executar o app pela segunda vez abre o painel da instância que já está rodando.
 
 ## Regras do código

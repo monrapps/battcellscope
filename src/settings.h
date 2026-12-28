@@ -1,4 +1,4 @@
-// Preferências em HKCU\Software\battinfo e leituras de preferências do Windows.
+// Preferências em HKCU\Software\BattCellScope e leituras de preferências do Windows.
 #pragma once
 #include <optional>
 #include <string>

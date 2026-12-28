@@ -4,7 +4,7 @@
 #include <format>
 #include <string>
 
-inline constexpr wchar_t kAppName[] = L"battinfo";
+inline constexpr wchar_t kAppName[] = L"BattCellScope";
 
 // Os campos com {} são modelos para phrase(). Um campo novo precisa entrar nos dois idiomas; os
 // testes conferem se nenhum ficou vazio.

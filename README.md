@@ -1,10 +1,10 @@
-# battinfo
+# BattCellScope
 
 Ícone de bandeja para Windows que mostra a **tensão média por célula** da bateria, desenhada no próprio ícone. Um clique abre um painel com tudo o que o firmware informa e o que dá para derivar disso.
 
 *In English: a Windows 11 tray app that shows your laptop battery's average cell voltage on the icon itself, with charge, power, time left, health and power use by program one click away. The interface follows your Windows language, in Portuguese or English.*
 
-O Windows não informa quantas células a bateria tem. O battinfo infere esse número por dois caminhos independentes, explicados em [docs/INFERENCIA.md](https://github.com/monrapps/battinfo/blob/main/docs/INFERENCIA.md).
+O Windows não informa quantas células a bateria tem. O BattCellScope infere esse número por dois caminhos independentes, explicados em [docs/INFERENCIA.md](https://github.com/monrapps/battinfo/blob/main/docs/INFERENCIA.md).
 
 ## O que ele mostra
 
@@ -22,7 +22,7 @@ O visual pode ser claro, escuro, igual ao do Windows ou terminal, com letras ver
 
 ## Limites
 
-- A tensão por célula é uma **média**: tensão do pack dividida pelo número de células em série. O firmware não expõe a tensão de cada célula, então o battinfo não detecta desbalanceamento.
+- A tensão por célula é uma **média**: tensão do pack dividida pelo número de células em série. O firmware não expõe a tensão de cada célula, então o BattCellScope não detecta desbalanceamento.
 - São aceitos packs de íons de lítio (Li-ion ou Li-Po) de 1S a 6S. Se a inferência errar, defina o número no menu do ícone.
 - O consumo por programa é uma **estimativa**: a energia medida nos núcleos e na GPU integrada é dividida pelo uso de cada programa. Tela, disco, rede e placa de vídeo dedicada não são atribuídos a ninguém. Por enquanto funciona só em processadores Intel que informam quanto consomem; nos demais, a seção mostra `n/d`.
 - Com mais de uma bateria, só a primeira é mostrada.
@@ -33,7 +33,7 @@ O visual pode ser claro, escuro, igual ao do Windows ou terminal, com letras ver
 Você precisa do Windows 11 e de um computador com bateria. Há duas formas, com o mesmo aplicativo:
 
 - **Microsoft Store** (em breve): recomendada. Instala, atualiza e desinstala sozinha.
-- **Portátil** (em breve): baixe o `.zip` em [Releases](https://github.com/monrapps/battinfo/releases), extraia e abra o `battinfo.exe`. O arquivo não tem assinatura digital, então o Windows pode mostrar um aviso na primeira abertura.
+- **Portátil** (em breve): baixe o `.zip` em [Releases](https://github.com/monrapps/battinfo/releases), extraia e abra o `BattCellScope.exe`. O arquivo não tem assinatura digital, então o Windows pode mostrar um aviso na primeira abertura.
 
 ## Compilar
 
@@ -44,7 +44,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1            # compila e roda
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Install   # também instala e abre
 ```
 
-O executável sai em `build\Release\battinfo.exe`. A instalação copia esse arquivo para `%LOCALAPPDATA%\Programs\battinfo`. Não é preciso ser administrador.
+O executável sai em `build\Release\BattCellScope.exe`. A instalação copia esse arquivo para `%LOCALAPPDATA%\Programs\BattCellScope`. Não é preciso ser administrador.
 
 ## Usar
 
@@ -53,11 +53,11 @@ O Windows 11 esconde ícones novos no menu `^` da bandeja. Para deixar o valor s
 - **Abrir o app:** mostra o painel. No início automático com o Windows, só o ícone aparece.
 - **Clique:** abre ou fecha o painel. `Esc` ou um clique fora também fecham.
 - **Roda do mouse:** rola o painel quando ele não cabe na tela.
-- **Botão direito:** escolhe o tema, define o número de células, gera e abre o relatório completo do Windows (`powercfg /batteryreport`, salvo em `%TEMP%\battinfo-battery-report.html`), liga o início automático ou sai.
+- **Botão direito:** escolhe o tema, define o número de células, gera e abre o relatório completo do Windows (`powercfg /batteryreport`, salvo em `%TEMP%\BattCellScope-battery-report.html`), liga o início automático ou sai.
 
 ## Desinstalar
 
-Na versão da Microsoft Store, desinstale pelo menu Iniciar. Na portátil ou instalada pelo `build.ps1`, desmarque **Iniciar com o Windows** e escolha **Sair**. Depois apague a pasta do programa (`%LOCALAPPDATA%\Programs\battinfo`, se usou o `build.ps1`) e a chave `HKCU\Software\battinfo` do Registro. Nas duas, apague também `%TEMP%\battinfo-battery-report.html`, se gerou o relatório.
+Na versão da Microsoft Store, desinstale pelo menu Iniciar. Na portátil ou instalada pelo `build.ps1`, desmarque **Iniciar com o Windows** e escolha **Sair**. Depois apague a pasta do programa (`%LOCALAPPDATA%\Programs\BattCellScope`, se usou o `build.ps1`) e a chave `HKCU\Software\BattCellScope` do Registro. Nas duas, apague também `%TEMP%\BattCellScope-battery-report.html`, se gerou o relatório.
 
 ## Documentação
 
@@ -68,4 +68,4 @@ Na versão da Microsoft Store, desinstale pelo menu Iniciar. Na portátil ou ins
 
 ## Licença
 
-Copyright (C) 2026 MonRa. O battinfo é software livre sob a [GNU General Public License v3.0](LICENSE): você pode usar, estudar, modificar e redistribuir, desde que mantenha a mesma licença e forneça o código-fonte. Não há garantia.
+Copyright (C) 2026 MonRa. O BattCellScope é software livre sob a [GNU General Public License v3.0](LICENSE): você pode usar, estudar, modificar e redistribuir, desde que mantenha a mesma licença e forneça o código-fonte. Não há garantia.

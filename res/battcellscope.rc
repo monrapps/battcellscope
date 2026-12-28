@@ -5,7 +5,7 @@
 #define TEXT(x) TEXT_(x)
 #define APP_VERSION TEXT(APP_MAJOR) "." TEXT(APP_MINOR) "." TEXT(APP_PATCH)
 
-1 ICON "battinfo.ico"
+1 ICON "battcellscope.ico"
 
 1 VERSIONINFO
 FILEVERSION APP_MAJOR,APP_MINOR,APP_PATCH,0
@@ -17,11 +17,11 @@ BEGIN
     BEGIN
         BLOCK "041604B0"
         BEGIN
-            VALUE "FileDescription", "battinfo"
+            VALUE "FileDescription", "BattCellScope"
             VALUE "FileVersion", APP_VERSION
-            VALUE "InternalName", "battinfo"
-            VALUE "OriginalFilename", "battinfo.exe"
-            VALUE "ProductName", "battinfo"
+            VALUE "InternalName", "BattCellScope"
+            VALUE "OriginalFilename", "BattCellScope.exe"
+            VALUE "ProductName", "BattCellScope"
             VALUE "ProductVersion", APP_VERSION
         END
     END
