@@ -19,6 +19,8 @@ bateria e processador ──IOCTL──> Monitor (thread) ──PostMessage─�
 | `src/cells.*` | Inferência do número de células e da tensão nominal |
 | `src/history.*` | Amostras, média móvel de potência e estimativas de tempo |
 | `src/consumption.*` | Divisão da energia medida entre os programas |
+| `src/metrics.*` | O que cada ícone da bandeja mostra |
+| `src/power.*` | Plano e modo de energia do Windows |
 | `src/segments.*` | Dígitos de sete segmentos e desenho do ícone |
 | `src/tray.*` | Área de notificação |
 | `src/panel.*` | Desenho do painel |
@@ -28,7 +30,7 @@ bateria e processador ──IOCTL──> Monitor (thread) ──PostMessage─�
 | `src/startup.*` | Início com o Windows, dentro e fora do pacote da loja |
 | `src/main.cpp` | Janela, mensagens, menu e ligação entre as partes |
 
-`cells`, `history`, `consumption`, `segments` e `text` não dependem do Windows. São eles que `tests/tests.cpp` cobre.
+`cells`, `history`, `consumption`, `metrics`, `segments` e `text` não dependem do Windows. São eles que `tests/tests.cpp` cobre.
 
 ## Decisões
 
@@ -88,6 +90,16 @@ Um `Theme` reúne as cores e diz se a aparência é de terminal. O painel é o m
 O ícone segue a barra de tarefas, que tem o próprio modo claro ou escuro, separado do modo dos aplicativos.
 
 `Panel::render` desenha em qualquer destino do Direct2D. A ferramenta `battcellscope_shots` usa isso para gerar imagens dos três temas e dos estados principais, nos dois idiomas, com dados de demonstração.
+
+### Vários ícones na bandeja
+
+Cada informação escolhida tem o próprio ícone, em vez de um ícone que alterna entre elas: assim cada valor fica sempre no mesmo lugar. O número de cada `Metric` é o identificador do ícone para o Windows, que lembra a posição de cada um, e também o bit gravado nas preferências. Por isso ele não pode mudar.
+
+O último ícone não pode ser desligado, porque sem ele não haveria como abrir o menu.
+
+### Plano e modo de energia
+
+São duas coisas no Windows 11. O plano é o esquema clássico, que o fabricante pode renomear. O modo é o que se escolhe nas Configurações, e a economia de energia ou um jogo podem mudá-lo sozinhos. O painel mostra os dois. O app não consulta: o Windows avisa quando algum muda.
 
 ### Idiomas
 

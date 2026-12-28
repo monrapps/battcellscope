@@ -11,13 +11,14 @@ O BattCellScope **não coleta nem envia dados**. Ele não tem conta, anúncios n
 - **Bateria:** tensão, carga, potência, capacidade, ciclos, modelo, fabricante, número de série e os demais dados que o firmware informar, como química, data de fabricação e temperatura, para mostrar no ícone e no painel.
 - **Programas em execução:** nome, uso de processador e uso de placa de vídeo de cada um, para estimar quanto cada programa consome. O app não lê o conteúdo de programas, janelas ou arquivos.
 - **Medidor de energia do processador:** para saber quantos watts ele consome.
+- **Plano e modo de energia do Windows:** para mostrar no painel.
 - **Preferências de tema, idioma e região do Windows:** para acompanhar o modo claro ou escuro e mostrar textos, números e datas no seu formato.
 
 Fora o que a próxima seção lista, essas leituras ficam só na memória e somem quando o app fecha.
 
 ## O que o app guarda
 
-- **Preferências**, no Registro do Windows do seu usuário (`HKCU\Software\BattCellScope`; na versão da Microsoft Store, numa área reservada ao app): tema, número de células escolhido, tensão nominal estimada e um identificador da bateria, que inclui o número de série dela.
+- **Preferências**, no Registro do Windows do seu usuário (`HKCU\Software\BattCellScope`; na versão da Microsoft Store, numa área reservada ao app): tema, informações escolhidas para a bandeja, número de células escolhido, tensão nominal estimada e um identificador da bateria, que inclui o número de série dela.
 - **Início com o Windows**, só na versão portátil e se você ligar: o caminho do programa, na chave `Run` do seu usuário no Registro.
 - **Relatório de bateria do Windows**, só quando você o pede no menu. Quem o gera é o próprio Windows. Ele contém o nome do computador, o número de série da bateria e o histórico de uso, e fica na pasta de arquivos temporários do seu usuário.
 
@@ -48,13 +49,14 @@ BattCellScope **does not collect or send any data**. It has no accounts, ads or 
 - **Battery:** voltage, charge, power, capacity, cycle count, model, manufacturer, serial number and any other data the firmware reports, such as chemistry, manufacture date and temperature, to show them on the icon and in the panel.
 - **Running programs:** the name, processor usage and graphics usage of each one, to estimate how much power each program uses. The app does not read the contents of programs, windows or files.
 - **Processor energy meter:** to know how many watts the processor uses.
+- **Windows power plan and power mode:** to show them in the panel.
 - **Windows theme, language and region preferences:** to follow light or dark mode and show text, numbers and dates in your format.
 
 Except for what the next section lists, these readings are kept in memory only and are gone when the app closes.
 
 ## What the app stores
 
-- **Preferences**, in your user's Windows Registry (`HKCU\Software\BattCellScope`; in the Microsoft Store version, an area reserved for the app): theme, chosen cell count, estimated nominal voltage, and a battery identifier that includes the battery's serial number.
+- **Preferences**, in your user's Windows Registry (`HKCU\Software\BattCellScope`; in the Microsoft Store version, an area reserved for the app): theme, what to show in the tray, chosen cell count, estimated nominal voltage, and a battery identifier that includes the battery's serial number.
 - **Start with Windows**, only in the portable version and if you turn it on: the program's path, in your user's `Run` key in the Registry.
 - **Windows battery report**, only when you request it from the menu. Windows itself generates it. It contains the computer name, the battery serial number and usage history, and it is saved in your user's temporary files folder.
 

@@ -106,11 +106,14 @@ O BattCellScope mostra, no próprio ícone da bandeja, a tensão média por cél
 
 O Windows também não informa quantas células a bateria tem. O BattCellScope descobre esse número cruzando até duas evidências independentes e diz o quanto confia no resultado. Se preferir, você define o número no menu.
 
+Você também pode mostrar na bandeja a carga, o tempo restante e a potência, cada um no próprio ícone.
+
 Clique no ícone para abrir o painel:
 - Tensão por célula e do conjunto, com gráfico das últimas duas horas
 - Potência, corrente e taxa de descarga ou de carga
 - Autonomia ou tempo até a carga cheia, com média estável
 - Consumo estimado por programa, em watts (processadores Intel)
+- Plano e modo de energia do Windows
 - Capacidade restante, cheia e de projeto, saúde e ciclos
 - Modelo, fabricante, química e outros dados que o firmware informar
 
@@ -132,6 +135,7 @@ Bom saber:
 
 ```
 Tensão média por célula no ícone da bandeja
+Carga, tempo restante e potência em ícones opcionais
 Número de células descoberto automaticamente, com nível de confiança
 Gráfico da tensão nas últimas duas horas
 Autonomia e tempo de carga com média estável
@@ -156,11 +160,14 @@ BattCellScope shows your laptop battery's average cell voltage on the tray icon 
 
 Windows does not tell you how many cells the battery has either. BattCellScope works that number out from up to two independent pieces of evidence and tells you how confident it is. You can also set it yourself from the menu.
 
+You can also show the charge, the time left and the power in the tray, each on its own icon.
+
 Click the icon to open the panel:
 - Cell and pack voltage, with a chart of the last two hours
 - Power, current and charge or discharge rate
 - Time left or time to full, based on a steady average
 - Estimated power use per program, in watts (Intel processors)
+- Windows power plan and power mode
 - Remaining, full and design capacity, health and cycle count
 - Model, manufacturer, chemistry and anything else the firmware reports
 
@@ -182,6 +189,7 @@ Good to know:
 
 ```
 Average cell voltage on the tray icon
+Charge, time left and power on optional icons
 Cell count worked out automatically, with a confidence level
 Voltage chart for the last two hours
 Time left and time to full based on a steady average
@@ -209,7 +217,7 @@ BattCellScope is a classic Win32 desktop app written in C++ and packaged as MSIX
 BattCellScope is a tray app. When you start it from the Start menu, its panel opens near the taskbar. The panel closes when you click elsewhere; the app keeps running as a tray icon. Windows 11 may place the icon in the hidden icons area (the ^ button).
 
 - Click the tray icon, or start the app again, to open the panel.
-- Right-click the tray icon for the menu: theme, number of cells, Windows battery report, start with Windows, privacy policy and exit.
+- Right-click the tray icon for the menu: what to show in the tray (one icon per item), theme, number of cells, Windows battery report, start with Windows, privacy policy and exit.
 - The app needs a battery. On a device or virtual machine without one, the panel opens with a message saying that no battery was found.
 - Power use per program needs an Intel processor that reports its energy use through the Windows Energy Meter Interface. Without it, that section says so.
 - "Start with Windows" is off by default and uses a StartupTask.

@@ -8,10 +8,11 @@ O Windows não informa quantas células a bateria tem. O BattCellScope infere es
 
 ## O que ele mostra
 
-- **Ícone:** tensão média por célula com duas casas e uma barra com o nível de carga. A cor muda quando está carregando, abaixo de 3,50 V (âmbar) e abaixo de 3,30 V por célula (vermelho).
+- **Ícone:** tensão média por célula com duas casas e uma barra com o nível de carga. No menu, em **Mostrar na bandeja**, você pode trocar ou acrescentar ícones com a carga (`86`), o tempo restante ou até a carga cheia (`2:45`, `12h`) e a potência em watts (`7.4`). A cor muda quando está carregando, abaixo de 3,50 V (âmbar) e abaixo de 3,30 V por célula (vermelho).
 - **Tensão:** por célula e do pack, com gráfico das últimas 2 horas, mínimo e máximo da sessão. Passe o mouse no gráfico para ler cada ponto.
 - **Fluxo:** potência instantânea e média, corrente e taxa C.
 - **Tempo:** autonomia ou tempo até a carga cheia, horário previsto e há quanto tempo está na bateria ou na tomada.
+- **Plano de energia:** o plano selecionado e o modo de energia em vigor, como "melhor eficiência energética".
 - **Consumo por programa:** os cinco programas que mais gastam, em watts no último minuto e no total desde a última troca entre tomada e bateria (ou desde que o app abriu). Uma barra separa programas, chip e memória e, na bateria, tela e outros.
 - **Capacidade:** restante, cheia e de projeto (Wh e, quando recuperável, mAh), saúde, ciclos e tensão nominal.
 - **Bateria:** modelo, fabricante, química, série, data de fabricação, temperatura e nível de alerta.
@@ -53,7 +54,7 @@ O Windows 11 esconde ícones novos no menu `^` da bandeja. Para deixar o valor s
 - **Abrir o app:** mostra o painel. No início automático com o Windows, só o ícone aparece.
 - **Clique:** abre ou fecha o painel. `Esc` ou um clique fora também fecham.
 - **Roda do mouse:** rola o painel quando ele não cabe na tela.
-- **Botão direito:** escolhe o tema, define o número de células, gera e abre o relatório completo do Windows (`powercfg /batteryreport`, salvo em `%TEMP%\BattCellScope-battery-report.html`), liga o início automático ou sai.
+- **Botão direito:** escolhe o que aparece na bandeja e o tema, define o número de células, gera e abre o relatório completo do Windows (`powercfg /batteryreport`, salvo em `%TEMP%\BattCellScope-battery-report.html`), liga o início automático ou sai.
 
 ## Desinstalar
 
