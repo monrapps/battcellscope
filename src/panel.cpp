@@ -83,6 +83,25 @@ const wchar_t* confidenceName(Confidence c) {
     }
 }
 
+const wchar_t* modeName(EFFECTIVE_POWER_MODE mode) {
+    switch (mode) {
+        case EffectivePowerModeBatterySaver: return tr().modeSaver;
+        case EffectivePowerModeBetterBattery: return tr().modeEfficiency;
+        case EffectivePowerModeBalanced: return tr().modeBalanced;
+        case EffectivePowerModeHighPerformance: return tr().modeHigh;
+        case EffectivePowerModeMaxPerformance: return tr().modeMax;
+        case EffectivePowerModeGameMode: return tr().modeGame;
+        case EffectivePowerModeMixedReality: return tr().modeMixed;
+        default: return nullptr;
+    }
+}
+
+std::wstring powerPlan(const PowerState& p) {
+    const wchar_t* mode = p.mode ? modeName(*p.mode) : nullptr;
+    if (p.plan.empty()) return mode ? mode : tr().unknown;
+    return mode ? p.plan + L" · " + mode : p.plan;
+}
+
 float niceStep(float span, int targetTicks) {
     for (float step : {0.005f, 0.01f, 0.02f, 0.05f, 0.1f, 0.2f, 0.5f}) {
         if (span / step <= static_cast<float>(targetTicks)) return step;
@@ -362,11 +381,16 @@ void Panel::draw(const PanelData& d) {
         {tr().alertAt, energy(info.alertMwh, d), theme_->text}};
 
     const float right = kMargin + kColumn + kColumnGap;
-    drawSection(tr().flow, flow, kMargin, 334);
-    drawSection(tr().time, time, right, 334);
-    drawConsumption(d, 448);
-    drawSection(tr().capacity, capacityRows, kMargin, 624);
-    drawSection(tr().battery, identity, right, 624);
+    drawSection(tr().flow, flow, kMargin, 324);
+    drawSection(tr().time, time, right, 324);
+    // Ocupa as duas colunas: o nome do plano vem do fabricante e pode ser longo.
+    text(tr().powerPlan, body_.Get(), {kMargin, 428, kWidth - kMargin, 428 + kRowHeight}, theme_->muted);
+    const std::wstring plan = powerPlan(d.power);
+    text(plan, body_.Get(), {kMargin + textWidth(tr().powerPlan, body_.Get()) + 12, 428, kWidth - kMargin, 428 + kRowHeight},
+         plan == tr().unknown ? theme_->muted : theme_->text, DWRITE_TEXT_ALIGNMENT_TRAILING);
+    drawConsumption(d, 458);
+    drawSection(tr().capacity, capacityRows, kMargin, 634);
+    drawSection(tr().battery, identity, right, 634);
 
     text(tr().footer, small_.Get(),
          {kMargin, kHeight - 28, kWidth - kMargin, kHeight - 10}, theme_->muted);
@@ -442,7 +466,7 @@ void Panel::drawChart(const PanelData& d, float y) {
     text(phrase(tr().minMax, num(d.history.minPackMv() / div, 3), num(d.history.maxPackMv() / div, 3)),
          small_.Get(), {200, y - captionLift(), kWidth - kMargin, y + 16}, theme_->muted, DWRITE_TEXT_ALIGNMENT_TRAILING);
 
-    const D2D1_RECT_F plot{kMargin + 40, y + 26, kWidth - kMargin, y + 116};
+    const D2D1_RECT_F plot{kMargin + 40, y + 26, kWidth - kMargin, y + 106};
     const uint64_t end = samples.back().tickMs;
     const uint64_t span = std::max<uint64_t>(end - samples.front().tickMs, 5 * 60 * 1000);
 

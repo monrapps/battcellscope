@@ -53,6 +53,7 @@ struct Demo {
     Snapshot snapshot;
     History history;
     Consumption consumption;
+    PowerState power{L"Equilibrado", EffectivePowerModeBetterBattery};
 
     explicit Demo(bool charging, double level = 0.62) {
         constexpr uint32_t design = 65520, full = 63960;
@@ -86,7 +87,7 @@ struct Demo {
         }
     }
 
-    PanelData data() const { return {snapshot, history, &consumption, {4, Confidence::High, 15600}, false}; }
+    PanelData data() const { return {snapshot, history, &consumption, power, {4, Confidence::High, 15600}, false}; }
 };
 
 bool drawAll(const std::wstring& out) {
@@ -95,7 +96,7 @@ bool drawAll(const std::wstring& out) {
     critical.status.voltageMv = 13720;
 
     struct Shot { const wchar_t* name; const Theme& theme; PanelData data; std::optional<POINT> hover; };
-    const PanelData lowData{critical, low.history, &low.consumption, {4, Confidence::Medium, std::nullopt}, false};
+    const PanelData lowData{critical, low.history, &low.consumption, low.power, {4, Confidence::Medium, std::nullopt}, false};
     const Shot shots[] = {
         {L"painel-claro", kLightTheme, discharging.data(), {}},
         {L"painel-escuro", kDarkTheme, discharging.data(), POINT{300, 260}},

@@ -14,12 +14,14 @@
 #include "consumption.h"
 #include "history.h"
 #include "monitor.h"
+#include "power.h"
 #include "theme.h"
 
 struct PanelData {
     const Snapshot& snapshot;
     const History& history;
     const Consumption* consumption;  // nulo se o processador não informa o consumo
+    const PowerState& power;
     CellEstimate cells;
     bool manualSeries = false;
 };
@@ -28,7 +30,7 @@ class Panel {
 public:
     // Tamanho do conteúdo, em DIPs.
     static constexpr float kWidth = 480;
-    static constexpr float kHeight = 832;
+    static constexpr float kHeight = 842;
 
     // Sem janela, serve para desenhar em outro destino com render().
     explicit Panel(HWND hwnd);

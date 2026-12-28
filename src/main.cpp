@@ -6,6 +6,7 @@
 #include <shellscalingapi.h>
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <memory>
 #include <string>
@@ -14,8 +15,10 @@
 #include "cells.h"
 #include "consumption.h"
 #include "history.h"
+#include "metrics.h"
 #include "monitor.h"
 #include "panel.h"
+#include "power.h"
 #include "settings.h"
 #include "startup.h"
 #include "text.h"
@@ -28,6 +31,7 @@ constexpr wchar_t kClassName[] = L"BattCellScope.panel";
 constexpr UINT kTrayMessage = WM_APP + 1;
 constexpr UINT kSnapshotMessage = WM_APP + 2;
 constexpr UINT kShowMessage = WM_APP + 3;
+constexpr UINT kPowerModeMessage = WM_APP + 4;
 constexpr UINT_PTR kBlinkTimer = 1;
 constexpr auto kOpenInterval = std::chrono::milliseconds(2000);
 constexpr auto kClosedInterval = std::chrono::milliseconds(10000);
@@ -35,7 +39,7 @@ constexpr auto kClosedInterval = std::chrono::milliseconds(10000);
 constexpr wchar_t kSourceUrl[] = L"https://github.com/monrapps/battcellscope";
 constexpr wchar_t kPrivacyUrl[] = L"https://github.com/monrapps/battcellscope/blob/main/PRIVACY.md";
 
-enum Command : UINT { kCmdOpen = 1, kCmdSource, kCmdPrivacy, kCmdStartup, kCmdTaskbar, kCmdReport, kCmdExit, kCmdSeries = 100, kCmdTheme = 200 };
+enum Command : UINT { kCmdOpen = 1, kCmdSource, kCmdPrivacy, kCmdStartup, kCmdTaskbar, kCmdReport, kCmdExit, kCmdSeries = 100, kCmdTheme = 200, kCmdMetric = 300 };
 
 // Dentro do pacote da loja, o Windows pode desviar o que se grava em AppData para a pasta do
 // pacote. O navegador, que está fora dele, precisa do caminho verdadeiro.
@@ -75,16 +79,20 @@ public:
         : hwnd_(hwnd),
           openPanel_(openPanel),
           panel_(hwnd),
-          tray_(hwnd, kTrayMessage),
           taskbarCreated_(RegisterWindowMessageW(L"TaskbarCreated")),
           seriesOverride_(settings::seriesOverride()),
           themeChoice_(settings::themeChoice()),
+          metrics_(settings::trayMetrics()),
           displayNotify_(RegisterPowerSettingNotification(hwnd, &GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_WINDOW_HANDLE)),
+          planNotify_(RegisterPowerSettingNotification(hwnd, &GUID_ACTIVE_POWERSCHEME, DEVICE_NOTIFY_WINDOW_HANDLE)),
+          powerMode_(hwnd, kPowerModeMessage),
           monitor_(hwnd, kSnapshotMessage) {
         applyTheme();
     }
     ~App() {
-        if (displayNotify_) UnregisterPowerSettingNotification(displayNotify_);
+        for (const HPOWERNOTIFY n : {displayNotify_, planNotify_}) {
+            if (n) UnregisterPowerSettingNotification(n);
+        }
     }
 
     LRESULT handle(UINT msg, WPARAM wp, LPARAM lp);
@@ -98,15 +106,19 @@ private:
     void menu(POINT at);
     void command(UINT id);
     CellEstimate cells() const;
+    RECT iconRect() const;
 
     HWND hwnd_;
     bool openPanel_;  // mostra o painel assim que houver a primeira leitura
     Panel panel_;
-    Tray tray_;
+    std::array<std::unique_ptr<Tray>, kMetricCount> trays_;  // só os escolhidos existem
+    int lastIcon_ = -1;  // o último clicado, perto do qual o painel abre
     UINT taskbarCreated_;
     int seriesOverride_;
     ThemeChoice themeChoice_;
     const Theme* theme_ = &kDarkTheme;
+    uint32_t metrics_;  // um bit por Metric
+    PowerState power_;
     Snapshot snapshot_;
     History history_;
     Consumption consumption_;
@@ -116,7 +128,8 @@ private:
     bool energyKnown_ = false;  // o processador informa quanto consome
     uint64_t hiddenTick_ = 0;
     bool closedByIcon_ = false;  // o painel fechou porque o botão desceu sobre o ícone
-    HPOWERNOTIFY displayNotify_;
+    HPOWERNOTIFY displayNotify_, planNotify_;
+    PowerModeWatcher powerMode_;
     Monitor monitor_;  // por último: é destruído primeiro, antes de quem recebe as leituras
 };
 
@@ -181,11 +194,31 @@ void App::applyTheme() {
     }
 }
 
+// Perto de qual ícone abrir o painel: o último clicado ou, se não houver, o primeiro.
+RECT App::iconRect() const {
+    if (lastIcon_ >= 0 && trays_[lastIcon_]) return trays_[lastIcon_]->rect();
+    for (const auto& tray : trays_) {
+        if (tray) return tray->rect();
+    }
+    return {};
+}
+
 void App::updateTray() {
+    const auto update = [this](const MetricValues& values, double level, uint32_t color, const std::wstring& tip) {
+        for (int i = 0; i < kMetricCount; ++i) {
+            auto& tray = trays_[i];
+            if (!(metrics_ >> i & 1)) {
+                tray.reset();
+                continue;
+            }
+            if (!tray) tray = std::make_unique<Tray>(hwnd_, kTrayMessage, i + 1);
+            tray->update(iconText(static_cast<Metric>(i), values), level, color, tip);
+        }
+    };
     const IconColors colors = iconColors(*theme_, settings::taskbarIsLight());
     const auto& st = snapshot_.status;
     if (!snapshot_.present || !st.voltageMv) {
-        tray_.update("-.--", 0, colors.unknown, phrase(tr().tipNoBattery, kAppName));
+        update({}, 0, colors.unknown, phrase(tr().tipNoBattery, kAppName));
         return;
     }
     const CellEstimate e = cells();
@@ -199,19 +232,24 @@ void App::updateTray() {
     else if (e.series && cell < kCellCriticalVolts) color = colors.critical;
     else if (e.series && cell < kCellLowVolts) color = colors.warning;
 
+    MetricValues values;
+    if (e.series) values.cellVolts = cell;
+    if (levelKnown) values.charge = level;
+    if (st.rateMw && !snapshot_.info.relativeUnits) values.watts = *st.rateMw / 1000.0;
+
     std::wstring tip = e.series ? phrase(tr().tipCell, num(cell, 3), e.series) : std::wstring(tr().tipUnknownCells);
     tip += L"\n" + phrase(tr().tipPack, num(pack, 2));
     if (levelKnown) tip += L" · " + num(level * 100, 0) + L" %";
-    if (st.rateMw && !snapshot_.info.relativeUnits) tip += std::format(L"\n{} W", num(*st.rateMw / 1000.0, 1));
+    if (values.watts) tip += std::format(L"\n{} W", num(*values.watts, 1));
     if (const uint32_t mwh = st.capacityMwh.value_or(0)) {
-        if (const auto left = history_.secondsToEmpty(mwh)) tip += L" · " + phrase(tr().tipLeft, duration(*left));
-        else if (const auto full = history_.secondsToFull(mwh, snapshot_.info.fullMwh)) tip += L" · " + phrase(tr().tipFull, duration(*full));
+        if ((values.seconds = history_.secondsToEmpty(mwh))) tip += L" · " + phrase(tr().tipLeft, duration(*values.seconds));
+        else if ((values.seconds = history_.secondsToFull(mwh, snapshot_.info.fullMwh))) tip += L" · " + phrase(tr().tipFull, duration(*values.seconds));
     }
-    tray_.update(e.series ? std::format("{:.2f}", cell) : "-.--", level, color, tip);
+    update(values, level, color, tip);
 }
 
 void App::show() {
-    const RECT icon = tray_.rect();
+    const RECT icon = iconRect();
     const HMONITOR monitor = MonitorFromRect(&icon, MONITOR_DEFAULTTOPRIMARY);
     MONITORINFO mi{sizeof mi};
     GetMonitorInfoW(monitor, &mi);
@@ -266,8 +304,18 @@ void App::menu(POINT at) {
     AppendMenuW(themes, MF_STRING, kCmdTheme + 3, tr().themeTerminal);
     CheckMenuRadioItem(themes, kCmdTheme, kCmdTheme + 3, kCmdTheme + static_cast<UINT>(themeChoice_), MF_BYCOMMAND);
 
+    const HMENU metrics = CreatePopupMenu();
+    const wchar_t* const metricNames[kMetricCount] = {tr().metricCell, tr().metricCharge, tr().metricTime, tr().metricPower};
+    for (int i = 0; i < kMetricCount; ++i) {
+        const bool shown = metrics_ >> i & 1;
+        // O último ícone não pode sair: sem nenhum não haveria como voltar ao menu.
+        const bool only = shown && metrics_ == 1u << i;
+        AppendMenuW(metrics, MF_STRING | (shown ? MF_CHECKED : 0) | (only ? MF_GRAYED : 0), kCmdMetric + i, metricNames[i]);
+    }
+
     AppendMenuW(root, MF_STRING, kCmdOpen, tr().openPanel);
     SetMenuDefaultItem(root, kCmdOpen, FALSE);
+    AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(metrics), tr().trayShows);
     AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(series), tr().cellsInSeries);
     AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(themes), tr().theme);
     AppendMenuW(root, MF_STRING, kCmdReport, tr().report);
@@ -312,11 +360,18 @@ void App::command(UINT id) {
         settings::setThemeChoice(themeChoice_);
         applyTheme();
     }
+    if (id >= kCmdMetric && id < kCmdMetric + static_cast<UINT>(kMetricCount)) {
+        metrics_ = validMetrics(metrics_ ^ 1u << (id - kCmdMetric));
+        settings::setTrayMetrics(metrics_);
+        updateTray();
+    }
 }
 
 LRESULT App::handle(UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == taskbarCreated_) {
-        tray_.recreate();
+        for (const auto& tray : trays_) {
+            if (tray) tray->recreate();
+        }
         return 0;
     }
     switch (msg) {
@@ -326,7 +381,12 @@ LRESULT App::handle(UINT msg, WPARAM wp, LPARAM lp) {
         case kShowMessage:
             show();
             return 0;
+        case kPowerModeMessage:
+            power_.mode = static_cast<EFFECTIVE_POWER_MODE>(wp);
+            if (IsWindowVisible(hwnd_)) InvalidateRect(hwnd_, nullptr, FALSE);
+            return 0;
         case kTrayMessage:
+            if (const int icon = HIWORD(lp) - 1; icon >= 0 && icon < kMetricCount && LOWORD(lp) != WM_MOUSEMOVE) lastIcon_ = icon;
             switch (LOWORD(lp)) {
                 case NIN_SELECT:
                 case NIN_KEYSELECT:
@@ -341,7 +401,7 @@ LRESULT App::handle(UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_PAINT:
-            panel_.paint({snapshot_, history_, energyKnown_ ? &consumption_ : nullptr, cells(), seriesOverride_ != 0});
+            panel_.paint({snapshot_, history_, energyKnown_ ? &consumption_ : nullptr, power_, cells(), seriesOverride_ != 0});
             return 0;
         case WM_ERASEBKGND:
             return 1;
@@ -391,8 +451,10 @@ LRESULT App::handle(UINT msg, WPARAM wp, LPARAM lp) {
             if (LOWORD(wp) == WA_INACTIVE && IsWindowVisible(hwnd_)) {
                 POINT p{};
                 GetCursorPos(&p);
-                const RECT icon = tray_.rect();
-                closedByIcon_ = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) && PtInRect(&icon, p);
+                closedByIcon_ = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) && std::ranges::any_of(trays_, [p](const auto& tray) {
+                    const RECT icon = tray ? tray->rect() : RECT{};
+                    return PtInRect(&icon, p) != 0;
+                });
                 hide();
             }
             return 0;
@@ -418,6 +480,10 @@ LRESULT App::handle(UINT msg, WPARAM wp, LPARAM lp) {
             } else if (wp == PBT_POWERSETTINGCHANGE) {
                 const auto* setting = reinterpret_cast<const POWERBROADCAST_SETTING*>(lp);
                 if (setting->PowerSetting == GUID_CONSOLE_DISPLAY_STATE) monitor_.setPaused(setting->Data[0] == 0);
+                if (setting->PowerSetting == GUID_ACTIVE_POWERSCHEME) {
+                    power_.plan = activePlanName();
+                    if (IsWindowVisible(hwnd_)) InvalidateRect(hwnd_, nullptr, FALSE);
+                }
             }
             return TRUE;
     }

@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include "cells.h"
+#include "metrics.h"
 
 namespace {
 
@@ -50,6 +51,10 @@ ThemeChoice themeChoice() {
 }
 
 void setThemeChoice(ThemeChoice choice) { writeDword(L"Theme", static_cast<DWORD>(choice)); }
+
+uint32_t trayMetrics() { return validMetrics(readDword(kKey, L"TrayMetrics").value_or(0)); }
+
+void setTrayMetrics(uint32_t mask) { writeDword(L"TrayMetrics", mask); }
 
 std::optional<int> nominalMv(const std::wstring& batteryKey) {
     if (readString(kKey, L"NominalBattery") != batteryKey) return std::nullopt;

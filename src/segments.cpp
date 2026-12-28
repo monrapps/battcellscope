@@ -10,14 +10,16 @@ constexpr uint8_t kDigits[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07,
 
 uint8_t maskOf(char c) {
     if (c >= '0' && c <= '9') return kDigits[c - '0'];
-    return c == '-' ? 0x40 : 0;
+    return c == '-' ? 0x40 : c == 'h' ? 0x74 : 0;
 }
+
+bool isNarrow(char c) { return c == '.' || c == ':'; }
 
 }  // namespace
 
 float segmentTextWidth(std::string_view text, float digitW, float stroke, float gap) {
     float w = 0;
-    for (char c : text) w += (c == '.' ? stroke : digitW) + gap;
+    for (char c : text) w += (isNarrow(c) ? stroke : digitW) + gap;
     return text.empty() ? 0 : w - gap;
 }
 
@@ -26,8 +28,13 @@ std::vector<RectF> segmentRects(std::string_view text, float digitW, float digit
     const float mid = std::floor((digitH - stroke) / 2);
     float x = 0;
     for (char c : text) {
-        if (c == '.') {
-            out.push_back({x, digitH - stroke, stroke, stroke});
+        if (isNarrow(c)) {
+            if (c == '.') {
+                out.push_back({x, digitH - stroke, stroke, stroke});
+            } else {
+                out.push_back({x, std::floor(digitH * 0.28f), stroke, stroke});
+                out.push_back({x, std::floor(digitH * 0.62f), stroke, stroke});
+            }
             x += stroke + gap;
             continue;
         }
@@ -66,18 +73,23 @@ std::vector<uint32_t> renderIcon(int size, std::string_view text, double level, 
     const int stroke = std::max(1, static_cast<int>(size * 3 / 32.0 + 0.25));
     const int dot = std::max(1, stroke - 1);
     const int gap = 1;
-    const int digits = static_cast<int>(std::ranges::count_if(text, [](char c) { return c != '.'; }));
+    const int digits = static_cast<int>(std::ranges::count_if(text, [](char c) { return !isNarrow(c); }));
     const int dots = static_cast<int>(text.size()) - digits;
     const int gaps = static_cast<int>(text.size()) - 1;
-    const int digitW = (size - dots * dot - gaps * gap) / std::max(1, digits);
-
     const int bar = std::max(1, size / 12);
     const int digitH = size - bar - std::max(1, size / 10);
+    // Com poucos dígitos sobra largura, mas eles não podem ficar mais largos que altos.
+    const int digitW = std::min((size - dots * dot - gaps * gap) / std::max(1, digits), digitH * 6 / 10);
 
     int x = (size - digits * digitW - dots * dot - gaps * gap) / 2;
     for (char c : text) {
-        if (c == '.') {
-            fill(x, digitH - stroke, dot, stroke, solid);
+        if (isNarrow(c)) {
+            if (c == '.') {
+                fill(x, digitH - stroke, dot, stroke, solid);
+            } else {
+                fill(x, digitH * 28 / 100, dot, stroke, solid);
+                fill(x, digitH * 62 / 100, dot, stroke, solid);
+            }
             x += dot + gap;
             continue;
         }

@@ -24,6 +24,8 @@ struct Text {
     const wchar_t *tipUnknownCells, *tipPack, *tipLeft, *tipFull, *tipNoBattery, *openPanel;
     const wchar_t *cellsInSeries, *automatic, *automaticCells, *theme, *themeSystem, *themeLight;
     const wchar_t *themeDark, *themeTerminal, *report, *startWithWindows, *startBlocked, *pinIcon;
+    const wchar_t *trayShows, *metricCell, *metricCharge, *metricTime, *metricPower;
+    const wchar_t *powerPlan, *modeSaver, *modeEfficiency, *modeBalanced, *modeHigh, *modeMax, *modeGame, *modeMixed;
     const wchar_t *sourceCode, *privacy, *exit;
 };
 

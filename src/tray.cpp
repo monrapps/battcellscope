@@ -33,10 +33,10 @@ HICON makeIcon(int size, const std::string& text, double level, uint32_t rgb) {
 
 }  // namespace
 
-Tray::Tray(HWND owner, UINT callbackMessage) {
+Tray::Tray(HWND owner, UINT callbackMessage, UINT id) {
     data_.cbSize = sizeof data_;
     data_.hWnd = owner;
-    data_.uID = 1;
+    data_.uID = id;
     data_.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
     data_.uCallbackMessage = callbackMessage;
     data_.uVersion = NOTIFYICON_VERSION_4;

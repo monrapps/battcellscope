@@ -6,6 +6,7 @@
 #include "cells.h"
 #include "consumption.h"
 #include "history.h"
+#include "metrics.h"
 #include "segments.h"
 #include "text.h"
 
@@ -151,7 +152,10 @@ static void segmentsStayInsideAndDoNotOverlap() {
         CHECK(px[static_cast<size_t>(size - 1) * size] == 0xFF00FF41u);                 // barra cheia à esquerda
         CHECK(px[static_cast<size_t>(size) * size - 1] >> 24 == 0x50u);                 // e apagada à direita
     }
-    for (char c = '0'; c <= '9'; ++c) {
+    for (const char* text : {"86", "100", "2:45", "12h", "-:--", "7.4", "--"}) {
+        for (int size : {16, 20, 24, 32, 48}) CHECK(renderIcon(size, text, 0.5, 0xFFFFFF).size() == static_cast<size_t>(size) * size);
+    }
+    for (char c : std::string("0123456789-h:.")) {
         const auto rects = segmentRects(std::string_view(&c, 1), 9, 26, 3, 1);
         for (size_t i = 0; i < rects.size(); ++i) {
             const auto& a = rects[i];
@@ -264,6 +268,19 @@ static void consumptionAverageFollowsLastMinute() {
     CHECK(near(c.top(1)[0].mwh, energy, 6));
 }
 
+static void iconTextsFitAndHandleUnknowns() {
+    CHECK(iconText(Metric::CellVoltage, {.cellVolts = 4.254}) == "4.25");
+    CHECK(iconText(Metric::Charge, {.charge = 0.864}) == "86" && iconText(Metric::Charge, {.charge = 1.02}) == "100");
+    const auto time = [](uint64_t seconds) { return iconText(Metric::TimeLeft, {.seconds = seconds}); };
+    CHECK(time(0) == "0:00" && time(45 * 60) == "0:45" && time(2 * 3600 + 5 * 60) == "2:05");
+    CHECK(time(10 * 3600 - 31) == "9:59" && time(10 * 3600 - 30) == "10h" && time(500 * 3600) == "99h");
+    CHECK(iconText(Metric::Power, {.watts = -7.36}) == "7.4" && iconText(Metric::Power, {.watts = 41.8}) == "41.8");
+    CHECK(iconText(Metric::Power, {.watts = 99.96}) == "100" && iconText(Metric::Power, {.watts = 5000}) == "999");
+    for (int i = 0; i < kMetricCount; ++i) CHECK(iconText(static_cast<Metric>(i), {}).find_first_not_of("-.:") == std::string::npos);
+
+    CHECK(validMetrics(0) == 1 && validMetrics(0xF0) == 1 && validMetrics(6) == 6 && validMetrics(0xFF) == 15);
+}
+
 static void textsAreCompleteInBothLanguages() {
     static_assert(sizeof(Text) % sizeof(const wchar_t*) == 0);
     for (const bool portuguese : {true, false}) {
@@ -285,6 +302,7 @@ static void textsAreCompleteInBothLanguages() {
 
 int main() {
     textsAreCompleteInBothLanguages();
+    iconTextsFitAndHandleUnknowns();
     nominalFromRealReadings();
     nominalFromSyntheticPacks();
     nominalAbsentWhenFirmwareReportsMwh();

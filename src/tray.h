@@ -8,7 +8,9 @@
 
 class Tray {
 public:
-    Tray(HWND owner, UINT callbackMessage);
+    // O Windows usa o id para lembrar onde o usuário colocou o ícone. Nas mensagens ele vem em
+    // HIWORD(lParam).
+    Tray(HWND owner, UINT callbackMessage, UINT id);
     ~Tray();
     Tray(const Tray&) = delete;
     Tray& operator=(const Tray&) = delete;

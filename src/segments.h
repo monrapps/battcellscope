@@ -6,7 +6,7 @@
 
 struct RectF { float x, y, w, h; };
 
-// Retângulos de um texto com dígitos, '.' e '-'. A origem é o canto superior
+// Retângulos de um texto com dígitos, '.', ':', '-' e 'h'. A origem é o canto superior
 // esquerdo; `digitW` e `digitH` são as medidas de um dígito e `stroke` a espessura.
 std::vector<RectF> segmentRects(std::string_view text, float digitW, float digitH, float stroke, float gap);
 float segmentTextWidth(std::string_view text, float digitW, float stroke, float gap);

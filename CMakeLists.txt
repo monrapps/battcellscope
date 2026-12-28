@@ -12,7 +12,7 @@ add_compile_definitions(UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WIN
 add_compile_options(/utf-8 /W4 /permissive- /EHsc)
 
 # Lógica pura, sem janela nem driver: é o que os testes cobrem.
-add_library(battcore STATIC src/cells.cpp src/consumption.cpp src/history.cpp src/segments.cpp src/text.cpp)
+add_library(battcore STATIC src/cells.cpp src/consumption.cpp src/history.cpp src/metrics.cpp src/segments.cpp src/text.cpp)
 target_include_directories(battcore PUBLIC src)
 
 add_executable(battcellscope WIN32
@@ -21,6 +21,7 @@ add_executable(battcellscope WIN32
     src/energy.cpp
     src/monitor.cpp
     src/panel.cpp
+    src/power.cpp
     src/settings.cpp
     src/startup.cpp
     src/tray.cpp
@@ -30,7 +31,7 @@ set_target_properties(battcellscope PROPERTIES OUTPUT_NAME BattCellScope)
 set_source_files_properties(res/battcellscope.rc PROPERTIES
     OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/res/battcellscope.ico
     COMPILE_DEFINITIONS "APP_MAJOR=${PROJECT_VERSION_MAJOR};APP_MINOR=${PROJECT_VERSION_MINOR};APP_PATCH=${PROJECT_VERSION_PATCH}")
-target_link_libraries(battcellscope PRIVATE battcore setupapi pdh ntdll dxgi d2d1 dwrite dwmapi shcore shell32 user32 gdi32 advapi32 runtimeobject)
+target_link_libraries(battcellscope PRIVATE battcore setupapi powrprof pdh ntdll dxgi d2d1 dwrite dwmapi shcore shell32 user32 gdi32 advapi32 runtimeobject)
 
 # Ferramenta de desenvolvimento: imagens do painel com dados de demonstração.
 add_executable(battcellscope_shots EXCLUDE_FROM_ALL tools/shots.cpp src/panel.cpp)
