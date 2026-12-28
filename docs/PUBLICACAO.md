@@ -75,9 +75,9 @@ No produto, escolha **Start submission**.
 **Properties**
 - Categoria: **Utilities + tools**, sem subcategoria.
 - Informações pessoais: responda **Yes**. Ler o número de série da bateria e os programas em execução já conta como acesso, mesmo sem enviar nada.
-- Política de privacidade: `https://github.com/monrapps/battinfo/blob/main/PRIVACY.md`
-- Site: `https://github.com/monrapps/battinfo`
-- Suporte: `https://github.com/monrapps/battinfo/issues`
+- Política de privacidade: `https://github.com/monrapps/battcellscope/blob/main/PRIVACY.md`
+- Site: `https://github.com/monrapps/battcellscope`
+- Suporte: `https://github.com/monrapps/battcellscope/issues`
 - Desmarque o backup de dados do app no OneDrive, que vem ligado: a política diz que os dados ficam no computador.
 - Não marque a opção de acessibilidade: ela não foi testada.
 
@@ -85,7 +85,7 @@ No produto, escolha **Start submission**.
 
 **Packages:** envie o `.msix` de `dist\`.
 
-**Store listings:** use os textos abaixo, as capturas e `packaging\store\icone-300.png` como ícone 1:1. Em **Additional license terms**, nos dois idiomas, informe `https://github.com/monrapps/battinfo/blob/main/LICENSE`. Em branco, valem os termos padrão da Microsoft.
+**Store listings:** use os textos abaixo, as capturas e `packaging\store\icone-300.png` como ícone 1:1. Em **Additional license terms**, nos dois idiomas, informe `https://github.com/monrapps/battcellscope/blob/main/LICENSE`. Em branco, valem os termos padrão da Microsoft.
 
 **Submission options:** cole a justificativa e as notas abaixo. Para escolher o dia da estreia, marque a publicação manual.
 

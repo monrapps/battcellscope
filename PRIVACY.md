@@ -33,7 +33,7 @@ Ao desinstalar a versão da Microsoft Store, o Windows remove as preferências. 
 
 ## Dúvidas
 
-Abra uma questão em <https://github.com/monrapps/battinfo/issues>.
+Abra uma questão em <https://github.com/monrapps/battcellscope/issues>.
 
 ---
 
@@ -70,4 +70,4 @@ When you uninstall the Microsoft Store version, Windows removes the preferences.
 
 ## Questions
 
-Open an issue at <https://github.com/monrapps/battinfo/issues>.
+Open an issue at <https://github.com/monrapps/battcellscope/issues>.

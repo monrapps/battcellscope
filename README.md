@@ -4,7 +4,7 @@
 
 *In English: a Windows 11 tray app that shows your laptop battery's average cell voltage on the icon itself, with charge, power, time left, health and power use by program one click away. The interface follows your Windows language, in Portuguese or English.*
 
-O Windows não informa quantas células a bateria tem. O BattCellScope infere esse número por dois caminhos independentes, explicados em [docs/INFERENCIA.md](https://github.com/monrapps/battinfo/blob/main/docs/INFERENCIA.md).
+O Windows não informa quantas células a bateria tem. O BattCellScope infere esse número por dois caminhos independentes, explicados em [docs/INFERENCIA.md](https://github.com/monrapps/battcellscope/blob/main/docs/INFERENCIA.md).
 
 ## O que ele mostra
 
@@ -33,7 +33,7 @@ O visual pode ser claro, escuro, igual ao do Windows ou terminal, com letras ver
 Você precisa do Windows 11 e de um computador com bateria. Há duas formas, com o mesmo aplicativo:
 
 - **Microsoft Store** (em breve): recomendada. Instala, atualiza e desinstala sozinha.
-- **Portátil** (em breve): baixe o `.zip` em [Releases](https://github.com/monrapps/battinfo/releases), extraia e abra o `BattCellScope.exe`. O arquivo não tem assinatura digital, então o Windows pode mostrar um aviso na primeira abertura.
+- **Portátil** (em breve): baixe o `.zip` em [Releases](https://github.com/monrapps/battcellscope/releases), extraia e abra o `BattCellScope.exe`. O arquivo não tem assinatura digital, então o Windows pode mostrar um aviso na primeira abertura.
 
 ## Compilar
 
@@ -61,10 +61,10 @@ Na versão da Microsoft Store, desinstale pelo menu Iniciar. Na portátil ou ins
 
 ## Documentação
 
-- [Como o número de células é inferido](https://github.com/monrapps/battinfo/blob/main/docs/INFERENCIA.md)
-- [Arquitetura e decisões](https://github.com/monrapps/battinfo/blob/main/docs/ARQUITETURA.md)
+- [Como o número de células é inferido](https://github.com/monrapps/battcellscope/blob/main/docs/INFERENCIA.md)
+- [Arquitetura e decisões](https://github.com/monrapps/battcellscope/blob/main/docs/ARQUITETURA.md)
 - [Política de privacidade](PRIVACY.md)
-- [Histórico de versões](https://github.com/monrapps/battinfo/blob/main/CHANGELOG.md)
+- [Histórico de versões](https://github.com/monrapps/battcellscope/blob/main/CHANGELOG.md)
 
 ## Licença
 

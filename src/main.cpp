@@ -32,8 +32,8 @@ constexpr UINT_PTR kBlinkTimer = 1;
 constexpr auto kOpenInterval = std::chrono::milliseconds(2000);
 constexpr auto kClosedInterval = std::chrono::milliseconds(10000);
 
-constexpr wchar_t kSourceUrl[] = L"https://github.com/monrapps/battinfo";
-constexpr wchar_t kPrivacyUrl[] = L"https://github.com/monrapps/battinfo/blob/main/PRIVACY.md";
+constexpr wchar_t kSourceUrl[] = L"https://github.com/monrapps/battcellscope";
+constexpr wchar_t kPrivacyUrl[] = L"https://github.com/monrapps/battcellscope/blob/main/PRIVACY.md";
 
 enum Command : UINT { kCmdOpen = 1, kCmdSource, kCmdPrivacy, kCmdStartup, kCmdTaskbar, kCmdReport, kCmdExit, kCmdSeries = 100, kCmdTheme = 200 };
 
