@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -9,6 +10,7 @@
 #include "metrics.h"
 #include "segments.h"
 #include "text.h"
+#include "theme.h"
 
 static int failures = 0;
 #define CHECK(cond) \
@@ -147,13 +149,13 @@ static void historyKeepsBoundedWindow() {
 
 static void segmentsStayInsideAndDoNotOverlap() {
     for (int size : {16, 20, 24, 28, 32, 40, 48, 64}) {
-        const auto px = renderIcon(size, "4.25", 0.5, 0x00FF41);
+        const auto px = renderIcon(size, "4.25", 0.5, {0x00FF41, 0x00FF41, {}});
         CHECK(px.size() == static_cast<size_t>(size) * size);
         CHECK(px[static_cast<size_t>(size - 1) * size] == 0xFF00FF41u);                 // barra cheia à esquerda
         CHECK(px[static_cast<size_t>(size) * size - 1] >> 24 == 0x50u);                 // e apagada à direita
     }
     for (const char* text : {"86", "100", "2:45", "12h", "-:--", "7.4", "--"}) {
-        for (int size : {16, 20, 24, 32, 48}) CHECK(renderIcon(size, text, 0.5, 0xFFFFFF).size() == static_cast<size_t>(size) * size);
+        for (int size : {16, 20, 24, 32, 48}) CHECK(renderIcon(size, text, 0.5, {0xFFFFFF, 0x4C9FF0, 0x202020}).size() == static_cast<size_t>(size) * size);
     }
     for (char c : std::string("0123456789-h:.")) {
         const auto rects = segmentRects(std::string_view(&c, 1), 9, 26, 3, 1);
@@ -268,6 +270,25 @@ static void consumptionAverageFollowsLastMinute() {
     CHECK(near(c.top(1)[0].mwh, energy, 6));
 }
 
+static void iconFollowsChosenTheme() {
+    const auto check = [](ThemeChoice choice, bool lightTaskbar, const Theme& theme, bool plate) {
+        const IconLook look = iconLook(choice, lightTaskbar);
+        return look.theme == &theme && look.plate == plate;
+    };
+    // O tema escolhido vale sempre; o fundo só aparece se ele for o oposto da barra.
+    CHECK(check(ThemeChoice::Light, true, kLightTheme, false) && check(ThemeChoice::Light, false, kLightTheme, true));
+    CHECK(check(ThemeChoice::Dark, false, kDarkTheme, false) && check(ThemeChoice::Dark, true, kDarkTheme, true));
+    CHECK(check(ThemeChoice::Terminal, false, kTerminalTheme, false) && check(ThemeChoice::Terminal, true, kTerminalTheme, true));
+    CHECK(check(ThemeChoice::System, true, kLightTheme, false) && check(ThemeChoice::System, false, kDarkTheme, false));
+
+    for (int size : {16, 20, 24, 32, 40, 48}) {
+        const auto px = renderIcon(size, "4.25", 0.5, {0x111111, 0x1F6FD0, 0xFAFAFA});
+        CHECK(px[0] >> 24 < 0x80);                                                        // canto arredondado
+        CHECK(px[static_cast<size_t>(size / 2) * size] == 0xFFFAFAFAu);                   // margem na cor do fundo
+        CHECK(std::ranges::count(px, 0xFF111111u) > size && std::ranges::count(px, 0xFF1F6FD0u) >= size / 4);
+    }
+}
+
 static void iconTextsFitAndHandleUnknowns() {
     CHECK(iconText(Metric::CellVoltage, {.cellVolts = 4.254}) == "4.25");
     CHECK(iconText(Metric::Charge, {.charge = 0.864}) == "86" && iconText(Metric::Charge, {.charge = 1.02}) == "100");
@@ -303,6 +324,7 @@ static void textsAreCompleteInBothLanguages() {
 int main() {
     textsAreCompleteInBothLanguages();
     iconTextsFitAndHandleUnknowns();
+    iconFollowsChosenTheme();
     nominalFromRealReadings();
     nominalFromSyntheticPacks();
     nominalAbsentWhenFirmwareReportsMwh();

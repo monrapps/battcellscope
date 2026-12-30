@@ -3,8 +3,9 @@
 #include <windows.h>
 #include <shellapi.h>
 
-#include <cstdint>
 #include <string>
+
+#include "segments.h"
 
 class Tray {
 public:
@@ -15,7 +16,7 @@ public:
     Tray(const Tray&) = delete;
     Tray& operator=(const Tray&) = delete;
 
-    void update(const std::string& text, double level, uint32_t rgb, const std::wstring& tip);
+    void update(const std::string& text, double level, const IconColors& colors, const std::wstring& tip);
     void recreate();  // o Explorer reiniciou e esqueceu os ícones
     RECT rect() const;
 
@@ -24,5 +25,8 @@ private:
 
     NOTIFYICONDATAW data_{};
     bool added_ = false;
-    std::wstring drawn_;  // o que o ícone atual mostra, para não redesenhar à toa
+    // O que o ícone atual mostra, para não redesenhar à toa.
+    std::string drawnText_;
+    IconColors drawnColors_;
+    int drawnSize_ = 0, drawnLevel_ = 0;
 };

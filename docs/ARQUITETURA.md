@@ -87,7 +87,7 @@ Numa bandeja a 100 % de escala, o ícone tem 16 × 16 pixels. Fontes comuns borr
 
 Um `Theme` reúne as cores e diz se a aparência é de terminal. O painel é o mesmo em todos; só no terminal entram os dígitos de sete segmentos, a letra monoespaçada, o brilho e o cursor. Nos outros a cor marca estado e medida: azul no uso normal, verde carregando, âmbar e vermelho nos alertas.
 
-O ícone segue a barra de tarefas, que tem o próprio modo claro ou escuro, separado do modo dos aplicativos.
+Os ícones da bandeja usam as cores do mesmo tema. A barra de tarefas tem o próprio modo claro ou escuro, separado do modo dos aplicativos. Se o tema escolhido for o oposto dela, o ícone ganha um fundo da cor do tema, porque sem ele os algarismos sumiriam. Em "Igual ao do Windows", o ícone segue a barra e nunca precisa de fundo.
 
 `Panel::render` desenha em qualquer destino do Direct2D. A ferramenta `battcellscope_shots` usa isso para gerar imagens dos três temas e dos estados principais, nos dois idiomas, com dados de demonstração.
 

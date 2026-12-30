@@ -204,7 +204,10 @@ RECT App::iconRect() const {
 }
 
 void App::updateTray() {
-    const auto update = [this](const MetricValues& values, double level, uint32_t color, const std::wstring& tip) {
+    const IconLook look = iconLook(themeChoice_, settings::taskbarIsLight());
+    const Theme& theme = *look.theme;
+    const auto update = [&](const MetricValues& values, double level, uint32_t digits, uint32_t bar, const std::wstring& tip) {
+        const IconColors colors{digits, bar, look.plate ? std::optional(theme.background) : std::nullopt};
         for (int i = 0; i < kMetricCount; ++i) {
             auto& tray = trays_[i];
             if (!(metrics_ >> i & 1)) {
@@ -212,13 +215,12 @@ void App::updateTray() {
                 continue;
             }
             if (!tray) tray = std::make_unique<Tray>(hwnd_, kTrayMessage, i + 1);
-            tray->update(iconText(static_cast<Metric>(i), values), level, color, tip);
+            tray->update(iconText(static_cast<Metric>(i), values), level, colors, tip);
         }
     };
-    const IconColors colors = iconColors(*theme_, settings::taskbarIsLight());
     const auto& st = snapshot_.status;
     if (!snapshot_.present) {
-        update({}, 0, colors.unknown, phrase(tr().tipNoBattery, kAppName));
+        update({}, 0, theme.muted, theme.muted, phrase(tr().tipNoBattery, kAppName));
         return;
     }
     CellEstimate e = cells();
@@ -228,10 +230,12 @@ void App::updateTray() {
     const double level = levelKnown ? std::min(1.0, static_cast<double>(*st.capacityMwh) / snapshot_.info.fullMwh) : 0;
     const double cell = e.series ? pack / e.series : 0;
 
-    uint32_t color = colors.normal;
-    if (st.charging) color = colors.charging;
-    else if (e.series && cell < kCellCriticalVolts) color = colors.critical;
-    else if (e.series && cell < kCellLowVolts) color = colors.warning;
+    // No uso normal, algarismos na cor do texto e barra na de destaque, como no painel. Os
+    // outros estados tingem tudo.
+    uint32_t digits = theme.strong, bar = theme.accent;
+    if (st.charging) digits = bar = theme.charging;
+    else if (e.series && cell < kCellCriticalVolts) digits = bar = theme.critical;
+    else if (e.series && cell < kCellLowVolts) digits = bar = theme.warning;
 
     MetricValues values;
     if (e.series) values.cellVolts = cell;
@@ -246,7 +250,7 @@ void App::updateTray() {
         if ((values.seconds = history_.secondsToEmpty(mwh))) tip += L" · " + phrase(tr().tipLeft, duration(*values.seconds));
         else if ((values.seconds = history_.secondsToFull(mwh, snapshot_.info.fullMwh))) tip += L" · " + phrase(tr().tipFull, duration(*values.seconds));
     }
-    update(values, level, color, tip);
+    update(values, level, digits, bar, tip);
 }
 
 void App::show() {

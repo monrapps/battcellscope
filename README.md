@@ -19,7 +19,7 @@ O Windows não informa quantas células a bateria tem. O BattCellScope infere es
 
 O que o firmware não informa aparece como `n/d` ou é omitido.
 
-O visual pode ser claro, escuro, igual ao do Windows ou terminal, com letras verdes sobre fundo preto. A interface acompanha o idioma do Windows: português ou, para os demais idiomas, inglês.
+O visual pode ser claro, escuro, igual ao do Windows ou terminal, com letras verdes sobre fundo preto. A escolha vale para o painel e para os ícones da bandeja. A interface acompanha o idioma do Windows: português ou, para os demais idiomas, inglês.
 
 ## Limites
 

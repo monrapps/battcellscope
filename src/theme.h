@@ -33,15 +33,17 @@ inline const Theme& themeFor(ThemeChoice choice, bool systemIsLight) {
     }
 }
 
-// O ícone fica sobre a barra de tarefas, que tem o próprio modo claro ou escuro.
-struct IconColors { uint32_t normal, charging, warning, critical, unknown; };
+// Como os ícones da bandeja aparecem: com as cores do tema e, se ele for o oposto da barra de
+// tarefas, sobre um fundo próprio, sem o qual os algarismos sumiriam.
+struct IconLook {
+    const Theme* theme;
+    bool plate;
+};
 
-inline constexpr IconColors iconColors(const Theme& theme, bool taskbarIsLight) {
-    if (theme.terminal)
-        return taskbarIsLight ? IconColors{0x007A1F, 0x006A99, 0xA86400, 0xC00000, 0x4A7A4A}
-                              : IconColors{0x00FF41, 0x00CCFF, 0xFFAA00, 0xFF3333, 0x4A7A4A};
-    return taskbarIsLight ? IconColors{0x1B1B1B, 0x0B7A1E, 0xA05F00, 0xC42B1C, 0x767676}
-                          : IconColors{0xFFFFFF, 0x5FE07A, 0xFFC040, 0xFF7A70, 0x9A9A9A};
+inline IconLook iconLook(ThemeChoice choice, bool taskbarIsLight) {
+    // "Igual ao do Windows" aqui é a barra, que tem o próprio modo claro ou escuro.
+    const Theme& theme = themeFor(choice, taskbarIsLight);
+    return {&theme, (&theme == &kLightTheme) != taskbarIsLight};
 }
 
 // Tensões sob carga em que a célula está perto do fim e no fim da faixa útil.

@@ -1,9 +1,6 @@
 #include "tray.h"
 
 #include <cstring>
-#include <format>
-
-#include "segments.h"
 
 namespace {
 
@@ -12,7 +9,7 @@ int iconSize() {
     return GetSystemMetricsForDpi(SM_CXSMICON, taskbar ? GetDpiForWindow(taskbar) : GetDpiForSystem());
 }
 
-HICON makeIcon(int size, const std::string& text, double level, uint32_t rgb) {
+HICON makeIcon(int size, const std::string& text, double level, const IconColors& colors) {
     BITMAPINFO bmi{};
     bmi.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
     void* bits = nullptr;
@@ -22,7 +19,7 @@ HICON makeIcon(int size, const std::string& text, double level, uint32_t rgb) {
     info.hbmMask = CreateBitmap(size, size, 1, 1, nullptr);
     HICON icon = nullptr;
     if (info.hbmColor && info.hbmMask) {
-        const auto px = renderIcon(size, text, level, rgb);
+        const auto px = renderIcon(size, text, level, colors);
         std::memcpy(bits, px.data(), px.size() * sizeof(uint32_t));
         icon = CreateIconIndirect(&info);
     }
@@ -47,19 +44,21 @@ Tray::~Tray() {
     if (data_.hIcon) DestroyIcon(data_.hIcon);
 }
 
-void Tray::update(const std::string& text, double level, uint32_t rgb, const std::wstring& tip) {
+void Tray::update(const std::string& text, double level, const IconColors& colors, const std::wstring& tip) {
     const int size = iconSize();
-    const std::wstring key =
-        std::format(L"{}|{}|{}|{}", size, std::wstring(text.begin(), text.end()), static_cast<int>(level * size + 0.5), rgb);
-    const bool sameIcon = key == drawn_;
+    const int pixels = static_cast<int>(level * size + 0.5);  // a barra só muda de pixel em pixel
+    const bool sameIcon = size == drawnSize_ && pixels == drawnLevel_ && text == drawnText_ && colors == drawnColors_;
     if (added_ && sameIcon && tip == data_.szTip) return;
 
     HICON old = nullptr;
     if (!sameIcon) {
-        if (const HICON icon = makeIcon(size, text, level, rgb)) {
+        if (const HICON icon = makeIcon(size, text, level, colors)) {
             old = data_.hIcon;
             data_.hIcon = icon;
-            drawn_ = key;
+            drawnText_ = text;
+            drawnColors_ = colors;
+            drawnSize_ = size;
+            drawnLevel_ = pixels;
         }
     }
     wcsncpy_s(data_.szTip, tip.c_str(), _TRUNCATE);

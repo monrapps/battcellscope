@@ -61,46 +61,71 @@ std::vector<RectF> segmentRects(std::string_view text, float digitW, float digit
     return out;
 }
 
-std::vector<uint32_t> renderIcon(int size, std::string_view text, double level, uint32_t rgb) {
+std::vector<uint32_t> renderIcon(int size, std::string_view text, double level, const IconColors& colors) {
     std::vector<uint32_t> px(static_cast<size_t>(size) * size, 0);
     const auto fill = [&](int x, int y, int w, int h, uint32_t argb) {
         for (int j = std::max(0, y); j < std::min(size, y + h); ++j)
             for (int i = std::max(0, x); i < std::min(size, x + w); ++i) px[static_cast<size_t>(j) * size + i] = argb;
     };
-    const uint32_t solid = 0xFF000000u | rgb;
-    const uint32_t dim = 0x50000000u | rgb;
 
-    const int stroke = std::max(1, static_cast<int>(size * 3 / 32.0 + 0.25));
+    uint32_t emptyBar = 0x50000000u | colors.bar;
+    int inset = 0;
+    if (colors.plate) {
+        const double radius = size / 6.0;
+        for (int y = 0; y < size; ++y) {
+            for (int x = 0; x < size; ++x) {
+                // Distância até o canto arredondado mais próximo; fora dos cantos, zero.
+                const double dx = std::max({radius - (x + 0.5), x + 0.5 - (size - radius), 0.0});
+                const double dy = std::max({radius - (y + 0.5), y + 0.5 - (size - radius), 0.0});
+                const double cover = std::clamp(radius + 0.5 - std::hypot(dx, dy), 0.0, 1.0);
+                px[static_cast<size_t>(y) * size + x] = static_cast<uint32_t>(std::lround(cover * 255)) << 24 | *colors.plate;
+            }
+        }
+        inset = std::max(1, size / 16);
+        // Sobre o fundo a parte vazia da barra é opaca: transparente, mostraria a barra de tarefas.
+        emptyBar = 0xFF000000u;
+        for (int shift : {0, 8, 16}) {
+            const uint32_t over = colors.bar >> shift & 0xFF, under = *colors.plate >> shift & 0xFF;
+            emptyBar |= (over * 0x50 + under * (0xFF - 0x50)) / 0xFF << shift;
+        }
+    }
+    const int area = size - 2 * inset;
+    const uint32_t solid = 0xFF000000u | colors.digits;
+
+    const int stroke = std::max(1, static_cast<int>(area * 3 / 32.0 + 0.25));
     const int dot = std::max(1, stroke - 1);
     const int gap = 1;
     const int digits = static_cast<int>(std::ranges::count_if(text, [](char c) { return !isNarrow(c); }));
     const int dots = static_cast<int>(text.size()) - digits;
     const int gaps = static_cast<int>(text.size()) - 1;
-    const int bar = std::max(1, size / 12);
-    const int digitH = size - bar - std::max(1, size / 10);
+    const int bar = std::max(1, area / 12);
+    const int digitH = area - bar - std::max(1, area / 10);
     // Com poucos dígitos sobra largura, mas eles não podem ficar mais largos que altos.
-    const int digitW = std::min((size - dots * dot - gaps * gap) / std::max(1, digits), digitH * 6 / 10);
+    const int digitW = std::min((area - dots * dot - gaps * gap) / std::max(1, digits), digitH * 6 / 10);
 
-    int x = (size - digits * digitW - dots * dot - gaps * gap) / 2;
+    int x = inset + (area - digits * digitW - dots * dot - gaps * gap) / 2;
     for (char c : text) {
         if (isNarrow(c)) {
             if (c == '.') {
-                fill(x, digitH - stroke, dot, stroke, solid);
+                fill(x, inset + digitH - stroke, dot, stroke, solid);
             } else {
-                fill(x, digitH * 28 / 100, dot, stroke, solid);
-                fill(x, digitH * 62 / 100, dot, stroke, solid);
+                fill(x, inset + digitH * 28 / 100, dot, stroke, solid);
+                fill(x, inset + digitH * 62 / 100, dot, stroke, solid);
             }
             x += dot + gap;
             continue;
         }
         for (const RectF& r : segmentRects(std::string_view(&c, 1), static_cast<float>(digitW),
                                            static_cast<float>(digitH), static_cast<float>(stroke), 0)) {
-            fill(x + static_cast<int>(r.x), static_cast<int>(r.y), static_cast<int>(r.w), static_cast<int>(r.h), solid);
+            fill(x + static_cast<int>(r.x), inset + static_cast<int>(r.y), static_cast<int>(r.w), static_cast<int>(r.h), solid);
         }
         x += digitW + gap;
     }
 
-    fill(0, size - bar, size, bar, dim);
-    fill(0, size - bar, static_cast<int>(std::lround(size * std::clamp(level, 0.0, 1.0))), bar, solid);
+    // Com fundo, a barra recua mais nas pontas, onde os cantos são arredondados.
+    const int left = colors.plate ? inset + std::max(1, size / 16) : 0;
+    const int width = size - 2 * left, top = size - inset - bar;
+    fill(left, top, width, bar, emptyBar);
+    fill(left, top, static_cast<int>(std::lround(width * std::clamp(level, 0.0, 1.0))), bar, 0xFF000000u | colors.bar);
     return px;
 }

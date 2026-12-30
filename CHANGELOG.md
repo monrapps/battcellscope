@@ -13,6 +13,6 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Escolha do que aparece na bandeja: tensão por célula, carga, tempo e potência, um ícone para cada.
 - Plano e modo de energia do Windows no painel.
 - Interface em português e inglês, conforme o idioma do Windows.
-- Temas claro, escuro, igual ao do Windows e terminal.
+- Temas claro, escuro, igual ao do Windows e terminal, no painel e nos ícones da bandeja.
 - Pacote para a Microsoft Store e versão portátil.
 - Início com o Windows e atalho para o relatório de bateria do sistema.
