@@ -214,7 +214,7 @@ BattCellScope is a classic Win32 desktop app written in C++ and packaged as MSIX
 **Notas para certificação** (*Notes for certification*)
 
 ```
-BattCellScope is a tray app. When you start it from the Start menu, its panel opens near the taskbar. The panel closes when you click elsewhere; the app keeps running as a tray icon. Windows 11 may place the icon in the hidden icons area (the ^ button).
+BattCellScope is a tray app. When you start it from the Start menu, its panel opens near the taskbar. The panel closes with its X button or when you click elsewhere; the app keeps running as a tray icon. Windows 11 may place the icon in the hidden icons area (the ^ button).
 
 - Click the tray icon, or start the app again, to open the panel.
 - Right-click the tray icon for the menu: what to show in the tray (one icon per item), theme, number of cells, Windows battery report, start with Windows, privacy policy and exit.

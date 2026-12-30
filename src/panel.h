@@ -41,6 +41,7 @@ public:
     void resize();
     void releaseTarget();  // devolve a memória do Direct2D enquanto o painel está escondido
     void setHover(std::optional<POINT> clientPx);
+    bool isCloseButton(POINT clientPx) const;
     void scroll(float dips);  // só tem efeito se a janela for menor que o conteúdo
     void resetView();
     void toggleBlink() { blink_ = !blink_; }
@@ -53,8 +54,10 @@ private:
 
     bool ensureTarget();
     float scale() const;
+    D2D1_POINT_2F toContent(POINT clientPx) const;
     void draw(const PanelData& data);
     void drawHeader(const PanelData& data);
+    void drawCloseButton();
     void drawHero(const PanelData& data);
     void drawCharge(const PanelData& data, float y);
     void drawChart(const PanelData& data, float y);

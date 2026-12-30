@@ -19,6 +19,11 @@ constexpr float kColumnGap = 20;
 constexpr float kColumn = (Panel::kWidth - 2 * kMargin - kColumnGap) / 2;
 constexpr float kRowHeight = 20;
 
+// Área clicável do botão de fechar. O X fica alinhado à margem direita do conteúdo.
+constexpr D2D1_RECT_F kCloseButton{Panel::kWidth - kMargin - 22, 8, Panel::kWidth - kMargin + 10, 40};
+
+bool contains(const D2D1_RECT_F& r, D2D1_POINT_2F p) { return p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom; }
+
 const wchar_t* firstInstalled(IDWriteFactory* dwrite, std::initializer_list<const wchar_t*> families, const wchar_t* fallback) {
     ComPtr<IDWriteFontCollection> fonts;
     if (SUCCEEDED(dwrite->GetSystemFontCollection(&fonts))) {
@@ -182,8 +187,12 @@ void Panel::releaseTarget() {
 
 void Panel::setHover(std::optional<POINT> px) {
     if (!px) hover_.reset();
-    else hover_ = D2D1::Point2F(px->x / scale(), px->y / scale() + scrollY_);
+    else hover_ = toContent(*px);
 }
+
+D2D1_POINT_2F Panel::toContent(POINT px) const { return {px.x / scale(), px.y / scale() + scrollY_}; }
+
+bool Panel::isCloseButton(POINT px) const { return contains(kCloseButton, toContent(px)); }
 
 void Panel::scroll(float dips) {
     RECT rc{};
@@ -403,13 +412,27 @@ void Panel::draw(const PanelData& d) {
 void Panel::drawHeader(const PanelData& d) {
     const float end = heading(kAppName, title_.Get(), kMargin, 16, theme_->strong);
     if (theme_->terminal && blink_) fill({end + 1, 33, end + 11, 35}, theme_->strong);
+    drawCloseButton();
     if (!d.snapshot.present) return;
     const auto& st = d.snapshot.status;
     const std::wstring state = theme_->terminal ? upper(stateName(st)) : stateName(st);
-    text(state, small_.Get(), {200, theme_->terminal ? 21.0f : 17.0f, kWidth - kMargin, 38},
+    text(state, small_.Get(), {200, theme_->terminal ? 21.0f : 17.0f, kCloseButton.left - 4, 38},
          st.charging ? theme_->charging : theme_->terminal ? theme_->section : theme_->muted,
          DWRITE_TEXT_ALIGNMENT_TRAILING);
     line(kMargin, 48, kWidth - kMargin, 48, theme_->border);
+}
+
+void Panel::drawCloseButton() {
+    const bool hovered = hover_ && contains(kCloseButton, *hover_);
+    if (hovered) {
+        const float radius = theme_->terminal ? 0.0f : 4.0f;
+        brush_->SetColor(D2D1::ColorF(theme_->track));
+        target_->FillRoundedRectangle({kCloseButton, radius, radius}, brush_.Get());
+    }
+    constexpr float arm = 5, x = (kCloseButton.left + kCloseButton.right) / 2, y = (kCloseButton.top + kCloseButton.bottom) / 2;
+    const uint32_t color = hovered ? theme_->strong : theme_->muted;
+    line(x - arm, y - arm, x + arm, y + arm, color, 1, 1.4f);
+    line(x - arm, y + arm, x + arm, y - arm, color, 1, 1.4f);
 }
 
 void Panel::drawHero(const PanelData& d) {

@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <utility>
 
 #include "cells.h"
 #include "consumption.h"
@@ -127,6 +128,7 @@ private:
     bool nominalSaved_ = false;
     bool energyKnown_ = false;  // o processador informa quanto consome
     uint64_t hiddenTick_ = 0;
+    bool pressedClose_ = false;  // o botão do mouse desceu sobre o X do painel
     RECT closedByIcon_{};  // o ícone sobre o qual o botão desceu, fechando o painel; vazio se nenhum
     HPOWERNOTIFY displayNotify_, planNotify_;
     PowerModeWatcher powerMode_;
@@ -442,6 +444,13 @@ LRESULT App::handle(UINT msg, WPARAM wp, LPARAM lp) {
             InvalidateRect(hwnd_, nullptr, FALSE);
             return 0;
         }
+        case WM_LBUTTONDOWN:
+            pressedClose_ = panel_.isCloseButton({GET_X_LPARAM(lp), GET_Y_LPARAM(lp)});
+            return 0;
+        case WM_LBUTTONUP:
+            // Só fecha se o clique começou e terminou no X.
+            if (std::exchange(pressedClose_, false) && panel_.isCloseButton({GET_X_LPARAM(lp), GET_Y_LPARAM(lp)})) hide();
+            return 0;
         case WM_MOUSELEAVE:
             panel_.setHover(std::nullopt);
             InvalidateRect(hwnd_, nullptr, FALSE);

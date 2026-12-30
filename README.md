@@ -52,7 +52,7 @@ O executável sai em `build\Release\BattCellScope.exe`. A instalação copia ess
 O Windows 11 esconde ícones novos no menu `^` da bandeja. Para deixar o valor sempre visível, arraste o ícone para a barra de tarefas. O item **Fixar o ícone na barra de tarefas…** do menu abre as configurações do Windows onde isso também pode ser ligado.
 
 - **Abrir o app:** mostra o painel. No início automático com o Windows, só o ícone aparece.
-- **Clique:** abre ou fecha o painel. `Esc` ou um clique fora também fecham.
+- **Clique:** abre ou fecha o painel. O **X** do painel, `Esc` ou um clique fora também o fecham. O app continua na bandeja; para encerrá-lo, use **Sair** no menu.
 - **Roda do mouse:** rola o painel quando ele não cabe na tela.
 - **Botão direito:** escolhe o que aparece na bandeja e o tema, define o número de células, gera e abre o relatório completo do Windows (`powercfg /batteryreport`, salvo em `%TEMP%\BattCellScope-battery-report.html`), liga o início automático ou sai.
 

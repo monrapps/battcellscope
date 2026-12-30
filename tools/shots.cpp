@@ -103,8 +103,8 @@ bool drawAll(const std::wstring& out) {
         {L"painel-escuro", kDarkTheme, discharging.data(), POINT{300, 260}},
         {L"painel-terminal", kTerminalTheme, discharging.data(), {}},
         {L"painel-claro-carregando", kLightTheme, charging.data(), POINT{300, 260}},
-        {L"painel-escuro-carregando", kDarkTheme, charging.data(), {}},
-        {L"painel-claro-baixa", kLightTheme, lowData, {}},
+        {L"painel-escuro-carregando", kDarkTheme, charging.data(), POINT{454, 24}},
+        {L"painel-claro-baixa", kLightTheme, lowData, POINT{454, 24}},
         {L"painel-escuro-baixa", kDarkTheme, lowData, {}},
     };
     constexpr float scale = 2;
